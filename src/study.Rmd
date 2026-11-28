@@ -451,7 +451,7 @@ Esto hay que tenerlo en cuenta al usar la variable como objetivo.
 
 ### Correlaciones entre variables
 
-Vamos a observar la correlación entre nuestras variables. 
+Vamos a observar la correlación entre nuestras variables.
 
 Antes de visualizarlo, debemos tener en cuenta que las 16 variables dummies de `Fav.genre` se correlacionan negativamente entre sí por construcción, ya que cada persona tiene un único género favorito.
 
@@ -478,18 +478,36 @@ ggplot(data = musicmh, aes(x = 1, y = Hours.per.day)) +
 Hay algunos valores atípicos: 3 personas indican 24 horas diarias y 6 indican 0 horas.
 Aunque sean extremos, son valores posibles dentro de un día, por lo que no hay un límite de dominio que justifique descartarlos.
 
-## Visualización - Pie Chart
+## Visualización de los datos
 
-En este apartado hemos creado un pie chart para poder visualizar el número de personas que tiene cada género (ya que cada persona tiene un solo género favorito de música), para ello, hemos realizado un filtrado de los datos agrupando por género y contando el número de personas de cada uno, para después dibujarlo con plot_ly
+Antes de representar los datos, preparamos una única base para todas las gráficas.
+
+Para las visualizaciones nos interesa tener el género favorito en uns sola columna, así que deshacemos las variables dummy.
+
+Por otro lado, añadimos a las frecuencias de escucha sus etiquetas originales para que se más fácil interpretarlas.
 
 ```{r}
+generos_dummy = grep("^Fav_genre", names(musicmh), value = TRUE)
+stopifnot(length(generos_dummy) == 16)
 
-#
-library(plotly)
-library(gapminder)
-library(dplyr)
-df <- raw_musicmh
-pie_data <- df %>%
+nombre_genero = function(x) gsub("^R B$", "R&B", gsub("_", " ", gsub("^Fav_genre", "", x)))
+freq_levels = c("Never", "Rarely", "Sometimes", "Very frequently")
+
+genero_idx = max.col(as.matrix(musicmh[, generos_dummy]), ties.method = "first")
+
+musicmh_vis = musicmh %>%
+  mutate(Fav.genre = nombre_genero(generos_dummy[genero_idx]),
+         across(starts_with("Frequency"), ~ factor(.x, levels = 0:3, labels = freq_levels)))
+```
+
+### Reparto del género favorito
+
+Para ver cuántas personas consideran cada género como su favorito, representamos la variable Fav.genre en un gráfico de sectores.
+Como cada persona tiene un único género favorito, cada respuesta cuenta uns sola vez y los sectores suman el total de la muestra.
+Para esto, filtramos los datos, agrupandolos por género y contando el número de personas de cada uno, para después dibujar los resultados con plot_ly.
+
+```{r}
+pie_data <- musicmh_vis %>%
   filter(!is.na(Fav.genre)) %>%
   group_by(Fav.genre) %>%
   summarise(n_personas = n(), .groups = "drop")
@@ -508,16 +526,20 @@ fig
 
 ```
 
-Puede verse que el género mayoritario es Rock (188 oyentes), seguido de Pop (114) y Metal (88), a su vez se puede ver que el género Latin y Gospel son los menos escuchados de forma bastante significativa (solo cuentan con 3 y 6 oyentes respectivamente).
+Se puede observar que el género favorito más frecuente es Rock con 188 oyentes (alrededos de un cuarto de los encuestados), seguido de Pop con 114 oyentes y Metal con 88 oyentes.
+Entre los tres reunen más de la mitad de la muestra.
+En el extremo opuesto, los géneros Latin y Gospel son los menos escuchados con solo 3 y 6 oyentes respectivamente.
 
-## Visualización - Dispersión por niveles de trastorno
+### Horas de escucha frente a niveles de cada trastorno, por género
 
 En este apartado hemos utilizado gráficos de dispersión para ver como se distribuyen los niveles percibidos de cada trastorno frente a las horas escuchadas de cada género, el tamaño de punto corresponde con el número de personas que escuchan un género un número determinado de horas y que han percibido un nivel determinado del trastorno.
 Al tener muchos géneros hemos decidido descartar todos aquellos que no superaran el 5% de representación total en número de personas, en este caso el corte queda en 37 personas.
 
+#### Ansiedad frente a horas de escucha
+
 ```{r warning=FALSE}
 
-num_people <- df %>%
+num_people <- musicmh_vis %>%
   filter(!is.na(Fav.genre)) %>%
   group_by(Fav.genre) %>%
   filter(n() >= 37) %>%
@@ -575,10 +597,10 @@ dispersion_trastorno <- function(df, trastorno) {
 }
 ```
 
-### Depresión
+#### Depresión frente a horas de escucha
 
 ```{r warning=FALSE}
-dispersion_trastorno(df, "Depression")
+dispersion_trastorno(musicmh_vis, "Depression")
 ```
 
 La depresión está más repartida a lo largo de la escala que la ansiedad.
@@ -586,19 +608,19 @@ Rock, EDM y Metal son los géneros con el nivel medio más alto (5,2, 5,2 y 5,1)
 Rock es además el que tiene más burbujas grandes en la zona alta, porque es también el género con más oyentes.
 Classical está algo por debajo de los demás (4,1).
 
-### Insomnio
+#### Insomnio frente a horas de escucha
 
 ```{r warning=FALSE}
-dispersion_trastorno(df, "Insomnia")
+dispersion_trastorno(musicmh_vis, "Insomnia")
 ```
 
 El insomnio se concentra en valores bajos para casi todos los géneros, con muchas personas en los niveles 0–3.
 Metal es el género con el nivel medio más alto (4,6) y Pop el más bajo (3,4).
 
-### TOC
+#### TOC frente a horas de escucha
 
 ```{r warning=FALSE}
-dispersion_trastorno(df, "OCD")
+dispersion_trastorno(musicmh_vis, "OCD")
 ```
 
 El TOC es el trastorno con los niveles más bajos: la mayoría de las burbujas están entre 0 y 3 para todos los géneros, y la media no pasa de 3 en ninguno.
@@ -606,12 +628,12 @@ Por eso parece la variable menos útil para distinguir oyentes por su género fa
 
 En las cuatro gráficas, la cantidad de horas escuchadas al día no muestra una relación clara con el nivel del trastorno: las burbujas se reparten por toda la escala vertical, sean cuales sean las horas.
 
-## Visualización - Nivel medio de cada trastorno por género
+### Nivel medio de cada trastorno según el género favorito
 
 Para resumir las gráficas anteriores en una sola, calculamos el nivel medio de cada trastorno para los géneros con al menos 37 oyentes y lo mostramos como un mapa de calor:
 
 ```{r}
-heat_data <- df %>%
+heat_data <- musicmh_vis %>%
   filter(!is.na(Fav.genre)) %>%
   group_by(Fav.genre) %>%
   filter(n() >= 37) %>%
@@ -630,7 +652,7 @@ El TOC es el más bajo.
 Classical tiene los valores más bajos en ansiedad y depresión, y Metal destaca en insomnio.
 En general las diferencias entre géneros son pequeñas, de alrededor de un punto.
 
-## Visualización - Frecuencia de escucha de cada género
+### Frecuencia de escucha de cada género musical
 
 Las 16 columnas `Frequency..X.` indican con qué frecuencia escucha cada persona cada género.
 Las juntamos en un único gráfico de barras apiladas, ordenado por el porcentaje de personas que escuchan el género "Very frequently":
@@ -638,7 +660,7 @@ Las juntamos en un único gráfico de barras apiladas, ordenado por el porcentaj
 ```{r}
 freq_levels <- c("Never", "Rarely", "Sometimes", "Very frequently")
 
-freq_data <- df %>%
+freq_data <- musicmh_vis %>%
   select(starts_with("Frequency")) %>%
   pivot_longer(everything(), names_to = "Genero", values_to = "Frecuencia") %>%
   filter(!is.na(Frecuencia)) %>%
@@ -669,12 +691,14 @@ Rock y Pop son los géneros que escucha casi todo el mundo: solo el 12 % y el 8 
 En el otro extremo están Gospel (73 % "Never"), Latin (60 %) y K pop (57 %).
 Esto coincide con el pie chart del género favorito.
 
-## Visualización - Edad
+### Edad de los encuestados y niveles de cada trastorno
+
+#### Distribución de la edad
 
 Vemos primero cómo se distribuye la edad de los encuestados:
 
 ```{r warning=FALSE}
-ggplot(df, aes(x = Age)) +
+ggplot(musicmh_vis, aes(x = Age)) +
   geom_histogram(binwidth = 2, fill = "steelblue", color = "white") +
   labs(x = "Edad", y = "Número de personas", title = "Distribución de la edad")
 ```
@@ -682,10 +706,12 @@ ggplot(df, aes(x = Age)) +
 La muestra es muy joven: la mediana está en 21 años y la mitad de los encuestados tiene entre 18 y 28.
 Hay pocas personas mayores de 50, así que las conclusiones sobre ese grupo son menos fiables.
 
+#### Niveles de cada trastorno por grupo de edad
+
 Ahora agrupamos la edad en tramos y comparamos los niveles de cada trastorno:
 
 ```{r}
-df %>%
+musicmh_vis %>%
   filter(!is.na(Age)) %>%
   mutate(Grupo.edad = cut(Age, breaks = c(0, 18, 25, 35, 50, Inf),
                           labels = c("≤18", "19-25", "26-35", "36-50", ">50"))) %>%
