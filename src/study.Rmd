@@ -26,6 +26,7 @@ knitr::opts_chunk$set(echo = TRUE)
 # install.packages("gapminder")
 # install.packages("plotly")
 # install.packages("Rtsne")
+# install.packages("cluster")
 
 library(tidyverse)
 library(caret)
@@ -35,19 +36,20 @@ library(dbplyr)
 library(gapminder)
 library(plotly)
 library(Rtsne)
+library(cluster)
 ```
 
 Trabajo realizado por el *Equipo 4*, compuesto por:
 
--   Emilio Manuel Vázquez Cruz
+- Emilio Manuel Vázquez Cruz
 
--   María Quirós Quiroga
+- María Quirós Quiroga
 
--   Guillermo Rodríguez Narbona
+- Guillermo Rodríguez Narbona
 
--   Esther Rocío Valladolid Ortiz
+- Esther Rocío Valladolid Ortiz
 
--   Guillermo Ciria González
+- Guillermo Ciria González
 
 ## Objetivos del estudio
 
@@ -728,8 +730,6 @@ En el grupo de más de 50 años la mediana de ansiedad es 3, frente a 6–7 en l
 El insomnio y el TOC cambian poco con la edad.
 
 ````{=html}
-
-````{=html}
 <!--## Visualización - Correlación entre frecuencias de escucha y trastornos
 
 La matriz de correlación completa tiene demasiadas variables para leerla bien. Nos quedamos solo con lo que nos interesa: las 16 frecuencias de escucha frente a los 4 trastornos. Usamos Spearman porque las frecuencias son ordinales.
@@ -758,6 +758,7 @@ corrplot(cor_freq, method = "color", addCoef.col = "black", number.cex = 0.7,
 Eliminación de filas con valor NA en la variable a predecir en clasificación.
 
 ```{r}
+
 musicmh_class = remove_na_target_rows_classification(musicmh)
 ```
 
@@ -1081,15 +1082,23 @@ knss <- regression_train_knn(
 
 ### Aprendizaje no supervisado
 
-El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar la variable objetivo `Music.effects` para construir los grupos.
-Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental.
+El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar las variables objetivo `Anxiety`, `Depression`, `Insomnia`, `OCD` y `Music.effects` para construir los grupos y mantener el entrenamiento no supervisado.
+Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enferemedades.
 
-Para este estudio hemos utilizado el subconjunto limpio obtenido al eliminar las filas sin efecto musical conocido.
-Como la K-means calcula distancias, hemos estandarizado las variables numéricas y las variables categóricas o ordinales ya codificadas para que ninguna escala domine artificialmente la agrupación.
+Para este estudio hemos utilizado el subconjunto limpio obtenido al eliminar las filas sin variables consideradas objetivo.
+Al igual que en clasificación, unificamos los casos de no mejoría en la variable `Music.effects`.
+Como K-means calcula distancias, hemos estandarizado las variables numéricas y las variables categóricas u ordinales ya codificadas para que ninguna escala domine artificialmente la agrupación.
 Los outliers numéricos relevantes ya fueron tratados en el preprocesamiento.
 
 ```{r}
+source("scripts/no_supervised_learning.R")
+
+
 musicmh_nosup = remove_na_target_rows_classification(musicmh)
+musicmh_nosup = binarize_music_effects(musicmh_nosup)
+targets_nosup = musicmh_nosup %>% select(Anxiety, Depression, Insomnia, OCD, Music.effects)
+musicmh_nosup = musicmh_nosup %>% select(-all_of(names(targets_nosup)))
+musicmh_nosup = standardise_data(musicmh_nosup)
 ```
 
 #### K-Means
@@ -1098,12 +1107,53 @@ K-Means es un algoritmo de aprendizaje no supervisado que fija un número `k` de
 Después recalcula iterativamente los centros hasta que las asignaciones convergen.
 
 Como entradas recibe el conjunto de datos, el número de clusters `k` y el criterio de convergencia.
-Hemos seleccionado `k = 2` para explorar dos grupos: mejora y no mejora percibida.
-Se han usado 20 inicializaciones distintas (`nstart = 20`) y se ha conservado la mejor solución, haciendo el resultado menos dependiente de la elección inicial de los centros.
+Para seleccionar el valor de `k` hemos explorado valores entre 2 y 40, aplicando el método del codo en función del WCSS total de cada valor y Silhouette para seleccionar el valor final de `k`.
+Se han usado 70 inicializaciones distintas (`nstart = 70`) y se ha conservado la mejor solución, haciendo el resultado menos dependiente de la elección inicial de los centros, especialmete en casos con gran número de centros.
+Observando la gráfica, vemos que el valor máximo de Silhouette coincide con donde se encuentra el codo en el método del codo, por esto mismo, seleccionamos `k = 16`.
 
 ```{r}
+set.seed(34)
 
-kmusic = kmeans(musicmh_nosup, centers = 2, nstart=20)
+km_dist = dist(musicmh_nosup)
+
+ks = 2:40
+
+res = sapply(ks, function(k) {
+  km = kmeans(musicmh_nosup, centers = k, nstart = 70)
+  c(sse = km$tot.withinss,
+    sil = mean(silhouette(km$cluster, km_dist)[, 3]))
+})
+
+sse <- res["sse", ]
+sil <- res["sil", ]
+
+
+
+par(mar = c(5, 5, 4, 5))
+
+# SSE (eje izquierdo)
+plot(ks, sse, type = "b", pch = 16, cex = 1.3,
+     xlab = "Número de clusters (k)", ylab = "SSE",
+     xlim = c(1, 40), ylim = c(0, max(sse)),
+     xaxt = "n")
+axis(side = 1, at = seq(0, 40, by = 2))
+
+# Silhouette (eje derecho)
+par(new = TRUE)
+plot(ks, sil, type = "b", pch = 1, cex = 1.3,
+     axes = FALSE, xlab = "", ylab = "",
+     xlim = c(1, 40), ylim = range(sil, na.rm = TRUE))
+axis(side = 4)
+mtext("Coeficiente de silhouette", side = 4, line = 3)
+
+# Marca el k con mayor silhouette
+abline(v = ks[which.max(sil)], col = "red", lty = 2)
+
+legend("topright",
+       legend = c("SSE", "Silhouette"),
+       pch = c(16, 1), lty = 1, bty = "o")
+
+kmusic = kmeans(musicmh_nosup, centers = 16, nstart = 70)
 ```
 
 Este análisis permite comparar los grupos obtenidos con la variable `Music.effects`, pero los clusters no reciben etiquetas semánticas automáticamente: una coincidencia o discrepancia debe interpretarse después de asignar cada grupo a las categorías observadas.
@@ -1113,22 +1163,71 @@ Este análisis permite comparar los grupos obtenidos con la variable `Music.effe
 El clustering jerárquico construye una estructura de agrupación representada mediante un dendograma, en la que las observaciones más similares se unen antes que las más distintas.
 Utilizamos la distancia euclídea sobre los datos procesados y el método de enlace `ward.D2`, que tiende a formar grupos compactos minimizando la varianza interna.
 
-Como en K-Means, hemos cortado la jerarquía a dos grupos (`k = 2`) para compararla con las dos categorías definidas en el estudio: mejoría y no mejoría percibida.
-El dendograma permite examinar visualmente a qué altura se produjo la separación principal y si los grupos aparecen claramente diferenciados.
+Aplicamos el algoritmo de clustering jerárquico `hclust` con esa configuración y representamos el dendograma resultante.
 
 ```{r}
 distances = dist(musicmh_nosup)
 hmusic = hclust(distances, method = "ward.D2") 
-hmusic_clust = cutree(hmusic,k=2)
 plot(hmusic,
      main = "Dendograma del clustering jerárquico",
      xlab = "Observaciones",
      sub = "Distancia euclídea; método Ward.D2")
-rect.hclust(hmusic, k = 2, border = c("#5080F0", "#00954C"))
 ```
 
-El corte a dos grupos es una decisión de nuestro análisis y no implica que existan necesariamente solo dos perfiles naturales en los datos.
-Por ello, comparamos también visualmente las asignaciones de ambos algoritmos.
+A continuación, calculamos el número de clústers con los mismos métodos usado en K-means.
+El resultado es `k=16` casualmente coincide con K-means.
+
+```{r}
+ks = 2:40
+
+# Calculo de SSE a mano porque hclust no lo proporciona
+res_h = sapply(ks, function(k) {
+  grupos = cutree(hmusic, k = k)
+  c(sse = sse_hclust(musicmh_nosup, grupos),
+    sil = mean(silhouette(grupos, distances)[, 3]))
+})
+
+sse_h = res_h["sse", ]
+sil_h = res_h["sil", ]
+
+par(mar = c(5, 5, 4, 5))
+
+# SSE (eje izquierdo)
+plot(ks, sse_h, type = "b", pch = 16, cex = 1.3,
+     xlab = "Número de clusters (k)", ylab = "SSE",
+     xlim = c(1, 40), ylim = c(0, max(sse_h)),
+     xaxt = "n")
+axis(side = 1, at = seq(0, 40, by = 2))
+
+# Silhouette (eje derecho)
+par(new = TRUE)
+plot(ks, sil_h, type = "b", pch = 1, cex = 1.3,
+     axes = FALSE, xlab = "", ylab = "",
+     xlim = c(1, 40), ylim = range(sil_h, na.rm = TRUE))
+axis(side = 4)
+mtext("Coeficiente de silhouette", side = 4, line = 3)
+
+# Marca el k con mayor silhouette
+abline(v = ks[which.max(sil_h)], col = "red", lty = 2)
+
+legend("topright",
+       legend = c("SSE", "Silhouette"),
+       pch = c(16, 1), lty = 1, bty = "o")
+```
+
+Finalmente, representamos el dendograma resultante con los cortes.
+
+```{r}
+k_h = 16
+
+hmusic_clust = cutree(hmusic, k = k_h)
+
+plot(hmusic,
+     main = "Dendograma del clustering jerárquico",
+     xlab = "Observaciones",
+     sub = "Distancia euclídea; método Ward.D2")
+rect.hclust(hmusic, k = k_h)
+```
 
 #### Representación con t-SNE
 
@@ -1136,105 +1235,54 @@ El dataset procesado tiene 45 variables, por lo que resulta difícil representar
 Hemos aplicado t-SNE para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
 Estas visualizaciones sirven para explorar la estructura local del conjunto y comparar los clusters, aunque las distancias globales y los ejes de t-SNE no tienen una interpretación directa.
 
-Se excluye `Music.effects` de la transformación porque se utiliza solo como referencia externa para interpretar los resultados; así, tanto K-Means como el clustering jerárquico siguen siendo no supervisados.
-
 ```{r}
 set.seed(34)
-tsne2D = Rtsne(select(musicmh_nosup, -"Music.effects"), dims = 2)
-tsne3D = Rtsne(select(musicmh_nosup, -"Music.effects"), dims = 3)
+tsne2D = Rtsne(musicmh_nosup, dims = 2)
+tsne3D = Rtsne(musicmh_nosup, dims = 3)
 ```
 
 ##### K-means
 
+Representamos los clusteres resultantes tras aplicar K-means.
+
 ```{r}
 
-
-tsne_df = data.frame(
+km_tsne_df = data.frame(
   X = tsne2D$Y[, 1],
   Y = tsne2D$Y[, 2],
-  cluster = factor(kmusic$cluster),
-  efecto = factor(musicmh_nosup$Music.effects)
+  cluster = factor(kmusic$cluster)
 )
 
-colors = c("#5080F0", "#00954C")
-
-kmeans2d = ggplot(tsne_df, aes(x = X, y = Y, color = cluster)) +
-  geom_point(size = 1.5) +
-  scale_color_manual(values = colors) +
-  labs(
-    title = "Visualización clustering efectos de la música",
-    x = "t-SNE Dimension 1",
-    y = "t-SNE Dimension 2",
-    color = "Cluster"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(size = 20)
-  )
+kmeans2d = plot_tsne_2d(km_tsne_df, "Visualización grupos K-means")
 kmeans2d
 ```
 
 ```{r}
 
 
-tsne_df3D = data.frame(
+km_tsne_df3D = data.frame(
   X = tsne3D$Y[, 1],
   Y = tsne3D$Y[, 2],
   Z = tsne3D$Y[, 3],
   cluster = factor(kmusic$cluster),
-  efecto = factor(musicmh_nosup$Music.effects)
+  efecto = targets_nosup$Music.effects
 )
 
-colors = c("#5080F0", "#00954C")
-
-plot_ly(
-  tsne_df3D,
-  x = ~X, y = ~Y, z = ~Z,
-  color = ~cluster,
-  colors = colors,
-  type = "scatter3d",
-  mode = "markers",
-  marker = list(size = 3),
-  text = ~paste("Efecto:", efecto),
-  hoverinfo = "text+name"
-) %>%
-  layout(
-    title = list(text = "Visualización clustering efectos de la música",
-                 font = list(size = 20)),
-    scene = list(
-      xaxis = list(title = "t-SNE Dimension 1"),
-      yaxis = list(title = "t-SNE Dimension 2"),
-      zaxis = list(title = "t-SNE Dimension 3")
-    ),
-    legend = list(title = list(text = "Cluster"))
-  )
+plot_tsne_3d(km_tsne_df3D, "Visualización grupos K-means")
 ```
 
 ##### Clustering jerarquico
+
+Representamos los clusteres resultantes para el algoritmo jerárquico hclust.
 
 ```{r}
 hcl_tsne_df = data.frame(
   X = tsne2D$Y[, 1],
   Y = tsne2D$Y[, 2],
-  cluster = factor(hmusic_clust),
-  efecto = factor(musicmh_nosup$Music.effects)
+  cluster = factor(hmusic_clust)
 )
 
-colors = c("#5080F0", "#00954C")
-
-jerarquico2d = ggplot(hcl_tsne_df, aes(x = X, y = Y, color = cluster)) +
-  geom_point(size = 1.5) +
-  scale_color_manual(values = colors) +
-  labs(
-    title = "Visualización clustering efectos de la música",
-    x = "t-SNE Dimension 1",
-    y = "t-SNE Dimension 2",
-    color = "Cluster"
-  ) +
-  theme_minimal() +
-  theme(
-    plot.title = element_text(size = 20)
-  )
+jerarquico2d = plot_tsne_2d(hcl_tsne_df, "Visualización grupos jerárquico")
 jerarquico2d
 ```
 
@@ -1244,38 +1292,20 @@ hcl_tsne_df3D = data.frame(
   Y = tsne3D$Y[, 2],
   Z = tsne3D$Y[, 3],
   cluster = factor(hmusic_clust),
-  efecto = factor(musicmh_nosup$Music.effects)
+  efecto = targets_nosup$Music.effects
 )
 
-colors = c("#5080F0", "#00954C")
-
-plot_ly(
-  hcl_tsne_df3D,
-  x = ~X, y = ~Y, z = ~Z,
-  color = ~cluster,
-  colors = colors,
-  type = "scatter3d",
-  mode = "markers",
-  marker = list(size = 3),
-  text = ~paste("Efecto:", efecto),
-  hoverinfo = "text+name"
-) %>%
-  layout(
-    title = list(text = "Visualización clustering efectos de la música",
-                 font = list(size = 20)),
-    scene = list(
-      xaxis = list(title = "t-SNE Dimension 1"),
-      yaxis = list(title = "t-SNE Dimension 2"),
-      zaxis = list(title = "t-SNE Dimension 3")
-    ),
-    legend = list(title = list(text = "Cluster"))
-  )
+plot_tsne_3d(hcl_tsne_df3D,"Visualización grupos jerárquico")
 ```
 
-Ambos algoritmos enfrentados 2D
+Ambos algoritmos enfrentados en su representación 2D y comparativa con la clasificación real.
 
 ```{r}
-subplot(kmeans2d, jerarquico2d)
+
+targets_plots = build_targets_tsne_plots(tsne2D, targets_nosup)
+
+
+subplot(kmeans2d, jerarquico2d, targets_plots$Insomnia,nrows = 2)
 ```
 
 Las gráficas permiten comprobar si ambos métodos forman regiones similares.
@@ -1290,7 +1320,7 @@ En este caso, excluimos `Music.effects` de PCA y volvemos a incluirla solo al in
 Antes de calcular los componentes, escalamos y centramos las variables predictoras para evitar que las diferencias de unidades influyan de forma desproporcionada.
 
 ```{r}
-features_pca = select(musicmh_nosup, -"Music.effects")
+features_pca = musicmh_nosup
 pre_pca = preProcess(features_pca, method = c("center", "scale"))
 features_scaled = predict(pre_pca, features_pca)
 
@@ -1324,7 +1354,7 @@ A continuación se repiten K-Means y el clustering jerárquico utilizando exclus
 ##### K-Means tras PCA
 
 ```{r}
-kmusic_pca = kmeans(pca_scores, centers = 2, nstart = 20)
+kmusic_pca = kmeans(pca_scores, centers = 20, nstart = 20)
 
 pca_tsne = Rtsne(pca_scores, dims = 2)
 
@@ -1332,16 +1362,11 @@ pca_kmeans_df = data.frame(
   X = pca_tsne$Y[, 1],
   Y = pca_tsne$Y[, 2],
   cluster = factor(kmusic_pca$cluster),
-  efecto = factor(musicmh_nosup$Music.effects)
+  efecto = target_nosup
 )
 
-ggplot(pca_kmeans_df, aes(x = X, y = Y, color = cluster)) +
-  geom_point(size = 1.5) +
-  scale_color_manual(values = colors) +
-  labs(title = "K-Means tras PCA representado con t-SNE",
-       x = "t-SNE Dimension 1", y = "t-SNE Dimension 2",
-       color = "Cluster") +
-  theme_minimal()
+pca_kmeans_fig = plot_tsne_2d(pca_kmeans_df, "K-Means tras PCA representado con t-SNE")
+pca_kmeans_fig
 ```
 
 K-Means calcula ahora los centros y las distancias sobre las componentes principales en lugar de hacerlo sobre las 45 variables originales.
@@ -1352,23 +1377,22 @@ Esta representación sirve para observar si la reducción preserva una estructur
 ```{r}
 distances_pca = dist(pca_scores)
 hmusic_pca = hclust(distances_pca, method = "ward.D2")
-hmusic_pca_clust = cutree(hmusic_pca, k = 2)
+hmusic_pca_clust = cutree(hmusic_pca, k = 20)
 
 pca_hcl_df = data.frame(
   X = pca_tsne$Y[, 1],
   Y = pca_tsne$Y[, 2],
   cluster = factor(hmusic_pca_clust),
-  efecto = factor(musicmh_nosup$Music.effects)
+  efecto = target_nosup
 )
 
-ggplot(pca_hcl_df, aes(x = X, y = Y, color = cluster)) +
-  geom_point(size = 1.5) +
-  scale_color_manual(values = colors) +
-  labs(title = "Clustering jerárquico tras PCA representado con t-SNE",
-       x = "t-SNE Dimension 1", y = "t-SNE Dimension 2",
-       color = "Cluster") +
-  theme_minimal()
+pca_hcl_fig = plot_tsne_2d(pca_hcl_df, "Clustering jerárquico tras PCA representado con t-SNE")
+pca_hcl_fig
 ```
 
 La comparación de estos resultados con los obtenidos antes de PCA permite evaluar si la reducción de dimensionalidad simplifica los datos sin eliminar los patrones principales.
 Debemos interpretarla con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
+
+```{r}
+subplot(pca_kmeans_fig, pca_hcl_fig, plot_tsne_2d(pca_kmeans_df, true_groups = T), nrows = 2)
+```
