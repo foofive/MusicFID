@@ -1298,6 +1298,8 @@ hcl_tsne_df3D = data.frame(
 plot_tsne_3d(hcl_tsne_df3D,"Visualización grupos jerárquico")
 ```
 
+### Análisis de resultados
+
 Ambos algoritmos enfrentados en su representación 2D y comparativa con la clasificación real.
 
 ```{r}
