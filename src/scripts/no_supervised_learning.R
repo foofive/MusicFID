@@ -61,3 +61,12 @@ build_targets_tsne_plots = function(tsne2D, targets_nosup) {
   
   return (plots)
 }
+
+
+sse_hclust = function(datos, grupos) {
+  datos = as.matrix(datos)
+  sum(sapply(unique(grupos), function(g) {
+    x = datos[grupos == g, , drop = FALSE]
+    sum(sweep(x, 2, colMeans(x))^2)
+  }))
+}
