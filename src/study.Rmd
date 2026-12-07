@@ -376,18 +376,18 @@ dim(musicmh)
 Ahora, debemos tratar los valores ausentes de las variables restantes.
 Para ello, hemos creado la función impute_all_na.
 
-La variable Music.effects tiene 8 valores ausentes, pero al tratarse de la variable a predecir en algunas de nuestras preguntas, hemos decidido no imputarla y eliminar los ejemplos con valores ausentes en esta variable cuando la usemos como variable a predecir.
+La variable Music.effects tiene 7 valores ausentes, pero al tratarse de la variable a predecir en algunas de nuestras preguntas, hemos decidido no imputarla y eliminar los ejemplos con valores ausentes en esta variable cuando la usemos como variable a predecir.
 Imputarla supondría inventar la respuesta que queremos predecir, lo que sesgaría la clasificación; además, son muy pocos ejemplos (aproximadamente un 1 % de los ejemplos).
 
-La mayoría del resto de variables con NAs tienen muy pocos (entre 1 y 4).
-La excepción es la variable BPM, que tiene 107 valores ausentes.
+La mayoría del resto de variables con NAs tienen muy pocos (entre 1 y 3).
+La excepción es la variable BPM, que tiene 113 valores ausentes.
 Esto es razonable ya que la descripción del dataset indica que era una pregunta opcional.
 
 Para imputar hemos decidido usar bagImpute del paquete caret.
 Para cada variable con NAs, el método entrena un modelo de árboles agregados con el resto de variables de hábitos y predice el valor ausente.
 
 Las variables objetivo (los cuatro trastornos y `Music.effects`) no se usan como predictoras en la imputación.
-´ Así, no introducimos una relación de dependencia artificial entre los valores imputados y los que queremos predecir.
+Así, no introducimos una relación de dependencia artificial entre los valores imputados y los que queremos predecir.
 
 ```{r}
 musicmh = impute_all_na(musicmh)
