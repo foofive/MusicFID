@@ -781,7 +781,8 @@ Como explicamos en el preprocesado, eliminamos los 7 ejemplos con valores ausent
 musicmh_class = remove_na_target_rows_classification(musicmh)
 ```
 
-A diferencia del segundo problema, aquí los niveles de Anxiety, Depression, Insomnia y OCD no son variables objetivo, sino predictoras, ya que es razonable que el nivel de cada trastorno influya en el efecto que la persona percibe de la música. Por esto, no eliminamos los valores ausentes de estas variables.
+A diferencia del segundo problema, aquí los niveles de Anxiety, Depression, Insomnia y OCD no son variables objetivo, sino predictoras, ya que es razonable que el nivel de cada trastorno influya en el efecto que la persona percibe de la música.
+Por esto, no eliminamos los valores ausentes de estas variables.
 
 #### Agrupación de clases
 
