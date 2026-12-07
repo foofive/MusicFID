@@ -443,7 +443,7 @@ musicmh |>
 
 Recuentos de la variable Music.effects, sin sus valores ausentes:
 
--   "Improve" tiene alrededor de 550 respuestas.
+-   "Improve" tiene alrededor de 540 respuestas.
 
 -   "No effect" tiene alrededor de 170 respuestas.
 
@@ -763,28 +763,51 @@ Es interesante que en el grupo de más de 50 años las cajas sean tan bajas que 
 
 ## Aprendizaje supervisado
 
+En esta sección abordamos los dos problemas de aprendizaje supervisado planteados en los objetivos.
+En primer lugar, clasificamos el efecto percibido de la música (`Music.effects`) en dos clases, "Improve" y "Not.improve", y comparamos varios modelos (kNN, Naive Bayes y árboles de decisión) entre sí y con modelos base (ZeroR y OneR).
+En segundo lugar, estimamos el nivel de cada trastorno con dos enfoques, clasificación con kNN y regresión lineal multivariable, y comparamos sus resultados.
+
+Las funciones que usamos para el primer problema están en el script `supervised_learning.R`:
+
 ```{r}
 source("scripts/supervised_learning.R")
 ```
 
-Eliminación de filas con valor NA en la variable a predecir en clasificación.
+### Efecto percibido de la música
+
+Como explicamos en el preprocesado, eliminamos los 7 ejemplos con valores ausentes de `Music.effects`, ya que es la variable que queremos predecir en este problema.
 
 ```{r}
-
 musicmh_class = remove_na_target_rows_classification(musicmh)
 ```
 
+A diferencia del segundo problema, aquí los niveles de Anxiety, Depression, Insomnia y OCD no son variables objetivo, sino predictoras, ya que es razonable que el nivel de cada trastorno influya en el efecto que la persona percibe de la música. Por esto, no eliminamos los valores ausentes de estas variables.
+
 #### Agrupación de clases
 
-Partimos de `musicmh_class`, el dataset ya preprocesado e imputado y sin las filas con NA en la variable objetivo.
-Unimos las clases "Worsen" (0) y "No effect" (1) en una única clase "Not.improve" y mantenemos "Improve" (2).
+Como vimos en la exploración, las clases de `Music.effects` están muy desbalanceadas:
+
+-   "Improve" reúne 542 respuestas (74,5 %).
+
+-   "No effect" 169 (23,2 %).
+
+-   "Worsen" solo 17 (2,3 %).
+
+El volumen de ejemplos de "Worsen" es mucho menor que el del resto.
+Por esto, los modelos difícilmente podrían aprender a reconocer esa clase.
+Además, al dividir en entrenamiento y test, quedarían únicamente 3 o 4 ejemplos en el conjunto de test, por lo que cualquier métrica sobre esa clase sería poco fiable.
+
+Por lo tanto, partiendo de `musicmh_class`, hemos decidido predecir dos clases en vez de tres, uniendo las clases "Worsen" (0) y "No effect" (1) en una única clase "Not.improve".
+Así, nuestras clases finales son "Improve" (2) y "Not.improve".
+Esta agrupación tiene sentido para nuestra pregunta, ya que lo que nos interesa saber es si la música ayuda o no a la persona, y tanto si la hace empeorar como si no provoca efecto, la respuesta será no.
+A cambio, perdemos la distinción entre las personas a las que la música no les afecta y aquellas a las que les hace empeorar.
 
 ```{r}
 musicmh_sup = binarize_music_effects(musicmh_class)
 table(musicmh_sup$Music.effects)
 ```
 
-Las variables Anxiety, Depression, Insomnia y OCD se mantienen como predictoras, ya que es razonable que el nivel de cada trastorno influya en el efecto que la persona percibe de la música.
+Aun agrupadas, las clases siguen desbalanceadas (542 frente a 186), algo que trataremos más adelante.
 
 #### Partición en entrenamiento y test
 
