@@ -277,7 +277,6 @@ Trataremos estos valores en una sección posterior, ya que para poder imputarlos
 ### Codificación de variables
 
 Las variables de tipo factor no se pueden usar directamente en muchos algoritmos de aprendizaje automático, por lo que las codificamos a variables numéricas.
-Las variables de tipo factor no se pueden usar directamente en muchos algoritmos de aprendizaje automático, por lo que las codificamos a variables numéricas.
 
 Para codificar las variables ordinales usamos la función ordinal_cols_encoder, que asigna un número entero a cada nivel del factor manteniendo el orden de los niveles.
 Por ejemplo, para las variables de frecuencia de escucha, asignamos 0 a "Never", 1 a "Rarely", 2 a "Sometimes" y 3 a "Very frequently".
@@ -1008,15 +1007,28 @@ Aun así, la mejora en balanced accuracy sobre OneR (0,066) es parecida a la des
 
 #### Naive Bayes
 
+Naive Bayes calcula la probabilidad de cada clase a partir de las probabilidades de cada atributo dada la clase, suponiendo que los atributos son independientes entre sí.
+Como todas nuestras variables son numéricas tras la codificación, la implementación que usamos supone además que cada atributo sigue una distribución normal dentro de cada clase.
+
 ```{r}
 set.seed(42)
 model_nb = train(x_train, y_train, method = nb_model,
                  trControl = ctrl_up, metric = "BalancedAccuracy")
-model_nb$results
+
+model_nb$results %>%
+  select(Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1,
+         SensSD, SpecSD, BalancedAccuracySD) %>%
+  round(3)
 ```
 
-Naive Bayes tiene una sensibilidad muy alta pero una especificidad muy baja y clasifica casi todo como "Not.improve".
-Las hipótesis del modelo no se cumplen bien aquí: muchas variables son ordinales con pocos valores o binarias (no siguen una distribución normal) y las frecuencias de escucha de géneros parecidos están correlacionadas entre sí.
+El modelo obtiene una balanced accuracy de 0,515, por debajo de OneR y muy cerca de ZeroR.
+Es decir, usando todos los atributos no mejora a OneR, que usa uno solo.
+Además, su sensibilidad es muy alta (0,882) pero su especificidad es muy baja (0,149), es decir, clasifica como "Not.improve" a la gran mayoría de las personas.
+Por eso su accuracy (33,6 %) es la más baja de todos los modelos hasta ahora.
+
+Parte de la razón por la cual estos resultados son malos es que las hipótesis del modelo que comentábamos previamente no se cumplen bien en nuestros datos.
+Las frecuencias de escucha toman solo 4 valores y muchas variables son binarias, por lo que no siguen una distribución normal.
+Además, las frecuencias de escucha de géneros parecidos no son independientes (por ejemplo, Hip hop y Rap, con una correlación cercana a 0,8), como vimos en la matriz de correlaciones del análisis exploratorio.
 
 #### Árboles de decisión
 
