@@ -962,15 +962,49 @@ Esto nos indica que ningún atributo por separado sicrimina bien entre las dos c
 
 #### kNN
 
+La técnica kNN clasifica cada ejemplo según la clase mayoritaria entre sus k vecinos más cercanos del conjunto de entrenamiento.
+Primero realizaremos un estudio para seleccionar el valor de k.
+
+Como kNN se basa en distancias, antes de entrenarlo tenemos que preprocesar los datos, eliminando variables sin varianza (opción `zv`), centrando y escalando.
+La eliminación de variables sin varianza es un seguro por si en alguna partición no hay nadie con alguno de los géneros favoritos menos frecuentes, ya que entonces su variable valdría 0 en todos los ejemplos y no se podría escalar.
+Si no hiciéramos el centrado y el escalado, variables con rangos grandes como Age o BPM pesarían mucho más en la distancia que las frecuencias de escucha o las variables binarias (que tienen rangos menores).
+
+Ajustamos k probando los valores impares entre 1 y 51.
+Usamos números impares para evitar empates en el cálculo de la clase mayoritaria entre vecinos, ya que contamos únicamente con dos clases.
+Esto supone entrenar 26 modelos en cada una de las 30 particiones de la validación cruzada, por lo que ejecutar esta celda puede tardar varios minutos.
+
 ```{r}
 set.seed(42)
 model_knn = train(x_train, y_train, method = "knn",
                   preProcess = c("zv", "center", "scale"),
                   tuneGrid = data.frame(k = seq(1, 51, 2)),
                   trControl = ctrl_up, metric = "BalancedAccuracy")
-model_knn$bestTune
+
 plot(model_knn)
 ```
+
+Como se puede apreciar en la gráfica, con pocos vecinos la balanced accuracy se encuentra alrededor de 0,5, igual que ZeroR, porque el modelo depende demasiado de ejemplos concretos del entrenamiento.
+
+A medida que aumenta k, la balanced accuracy sube hasta alcanzar su máximo en k = 33 (alrededor de 0,59).
+El máximo en k = 33 sobresale respecto a sus vecinos (k = 31 y k = 35), así que puede deberse en parte al azar de las particiones, aunque todos los valores entre 33 y 49 se mueven entre 0,56 y 0,59.
+`train` elige automáticamente la k con mayor balanced accuracy y reentrena el modelo final con ella sobre todo el conjunto de entrenamiento, que es el que usaremos en la comparación y en el test.
+
+Sus métricas en validación cruzada son las siguientes:
+
+```{r}
+cat("k elegido:", model_knn$bestTune$k, "\n\n")
+
+model_knn$results %>%
+  filter(k == model_knn$bestTune$k) %>%
+  select(Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1,
+         SensSD, SpecSD, BalancedAccuracySD) %>%
+  round(3)
+```
+
+Con k = 33, kNN obtiene una balanced accuracy de 0,592, frente al 0,526 de OneR y el 0,5 de ZeroR.
+Mejora también la sensibilidad (0,657 frente a 0,593), la especificidad (0,526 frente a 0,458), el kappa (0,138 frente a 0,040) y el F1 (0,432 frente a 0,369).
+
+Aun así, la mejora en balanced accuracy sobre OneR (0,066) es parecida a la desviación típica entre particiones (0,073), por lo que no podemos considerarla una gran mejora.
 
 #### Naive Bayes
 
