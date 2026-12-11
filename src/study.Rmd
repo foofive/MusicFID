@@ -812,8 +812,11 @@ Aun agrupadas, las clases siguen desbalanceadas (542 frente a 186), algo que tra
 
 #### Partición en entrenamiento y test
 
-Dividimos el dataset en un 80% para entrenamiento y un 20% para test.
-La partición es estratificada de modo que ambos conjuntos conservan la proporción original de clases.
+Dividimos el dataset en un 80 % para entrenamiento y un 20 % para test.
+Con este reparto mantenemos la mayoría de los datos para el entrenamiento y reservamos unos 145 ejemplos para la evaluación, de los cuales unos 37 son de la clase "Not.improve".
+
+La partición es estratificada, de modo que ambos conjuntos conservan la proporción original de clases.
+Esto es especialmente importante al tener clases desbalanceadas, ya que una partición puramente aleatoria podría dejar en test una proporción de "Not.improve" demasiado alta o demasiado baja.
 Fijamos una semilla para que el resultado sea reproducible.
 
 ```{r}
@@ -825,29 +828,51 @@ prop.table(table(music_train$Music.effects))
 prop.table(table(music_test$Music.effects))
 ```
 
+Podemos observar que ambos conjuntos mantienen prácticamente la misma proporción que el dataset completo, con un 74,4 % de "Improve" en entrenamiento y un 74,5 % en test.
+
 #### Up-sampling del conjunto de entrenamiento
 
-Para equilibrar las clases, replicamos aleatoriamente ejemplos de la clase minoritaria "Not.improve" hasta igualar el número de ejemplos de "Improve".
-El up-sampling se aplica sobre el conjunto de entrenamiento.
-El conjunto de test no se modifica, para que la evaluación refleje la distribución real de los datos y no incluya copias de ejemplos de entrenamiento.
+Como nuestras clases están desbalanceadas, equilibramos las clases mediante up-sampling para que los modelos no tiendan a predecir siempre la clase mayoritaria.
+Para ello, replicamos aleatoriamente ejemplos de la clase minoritaria "Not.improve" hasta igualar el número de ejemplos de "Improve".
+Hemos seleccionado esta técnica porque, si aplicáramos down-sampling, perderíamos 285 ejemplos de "Improve", casi la mitad de los que hay en el conjunto de entrenamiento.
+Como contrapartida, al repetir ejemplos de "Not.improve" los modelos pueden ajustarse demasiado a ellos.
+
+El up-sampling lo aplicamos solo sobre el conjunto de entrenamiento, ya que la evaluación debe reflejar la distribución real de los datos y, si repitiéramos ejemplos en test, sus aciertos o fallos contarían varias veces.
+Además, no lo aplicamos de una vez sobre todo el conjunto de entrenamiento, sino dentro de cada partición de la validación cruzada, usando la opción `sampling = "up"` de caret que configuramos en la sección de evaluación.
+Si lo aplicáramos antes, copias de un mismo ejemplo podrían acabar a la vez en la parte de entrenamiento y en la de validación de una misma partición, y los resultados de la validación cruzada serían demasiado optimistas.
+
+Para ilustrar el efecto, mostramos el número de ejemplos de cada clase antes y después de aplicar el up-sampling al conjunto de entrenamiento completo:
 
 ```{r}
+# Solo para ilustrar el efecto: los modelos no se entrenan con music_train_up
 music_train_up = upsample_train(music_train)
 
-table(music_train$Music.effects)
-table(music_train_up$Music.effects)
-table(music_test$Music.effects)
+cat("Entrenamiento antes del up-sampling:\n")
+print(table(music_train$Music.effects))
+
+cat("\nEntrenamiento después del up-sampling:\n")
+print(table(music_train_up$Music.effects))
+
+cat("\nTest (sin modificar):\n")
+print(table(music_test$Music.effects))
 ```
 
-Tras el up-sampling, el conjunto de entrenamiento queda balanceado, mientras que el de test mantiene el desbalanceo original.
+Tras el up-sampling, el conjunto de entrenamiento pasa a tener 434 ejemplos de cada clase, mientras que el de test mantiene el desbalanceo original (108 frente a 37).
 
 #### Evaluación
 
-Al estar las clases desbalanceadas, la accuracy no es una buena métrica, ya que un modelo que siempre prediga "Improve" ya acierta en torno al 75% de los casos.
-Por eso usamos como métrica principal la balanced accuracy, que calcula la media de la sensibilidad y la especificidad, y nos indica qué tan bien predice cada clase.
-También mostramos el Kappa, que mide el acuerdo entre las predicciones y los valores reales ajustado por el azar.
+Al estar las clases desbalanceadas, la accuracy no es una buena métrica, ya que un modelo que siempre prediga "Improve" ya acierta en torno al 75 % de los casos en la evaluación.
+Por eso usamos como métrica principal la balanced accuracy, que calcula la media de la sensibilidad y la especificidad.
+Tomamos "Not.improve" como clase positiva, ya que es la clase minoritaria y la más difícil de detectar.
+Así, la sensibilidad indica la proporción de las personas de "Not.improve" que detecta el modelo, y la especificidad, la proporción de las de "Improve".
+La balanced accuracy es también la métrica con la que elegimos los hiperparámetros de cada modelo.
+
+Además, mostramos el Kappa, que mide el acuerdo entre las predicciones y los valores reales ajustado por el azar, y el F1 de la clase "Not.improve", que combina su precisión y su sensibilidad.
+Calculamos todas estas métricas con una función propia, `music_effects_summary`.
+
 Como método de validación usamos validación cruzada de 10 particiones repetida 3 veces sobre el conjunto de entrenamiento.
 Generamos las particiones una sola vez y se las pasamos a todos los modelos, para que todos se evalúen exactamente sobre los mismos datos y la comparación sea justa.
+Con esas particiones definimos dos configuraciones: `ctrl_up`, que aplica el up-sampling dentro de cada partición y usamos para todos los modelos salvo ZeroR, y `ctrl_none`, sin up-sampling, que usamos solo para ZeroR.
 El conjunto de test solo se usa al final, para la evaluación definitiva.
 
 ```{r}
@@ -865,37 +890,75 @@ ctrl_none = music_effects_control(cv_index, sampling = NULL)
 
 #### ZeroR
 
-ZeroR es el clasificador más sencillo posible ya que ignora todos los atributos y predice siempre la clase mayoritaria.
-Lo usamos como línea base: cualquier modelo útil tiene que superarlo.
+ZeroR es el clasificador más sencillo posible, ya que ignora todos los atributos y predice siempre la clase mayoritaria.
+Lo usamos como línea base, porque cualquier modelo útil tiene que superarlo.
 Lo entrenamos sin up-sampling, ya que con las clases equilibradas no existiría una clase mayoritaria y el modelo no tendría sentido.
 
 ```{r}
 set.seed(42)
 model_zeror = train(x_train, y_train, method = "null",
                     trControl = ctrl_none, metric = "BalancedAccuracy")
-model_zeror$results
+
+cat("Clase que predice siempre:", as.character(unique(predict(model_zeror, x_train))), "\n\n")
+
+model_zeror$results %>%
+  select(Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1) %>%
+  round(3)
 ```
 
+Como esperábamos, el modelo predice siempre "Improve".
+Con una sensibilidad de 0, podemos afirmar que no detecta ningún caso de "Not.improve", y la especificidad de 1 nos indica que acierta todos los de "Improve".
+Esto nos da una balanced accuracy de 0,5 y un Kappa y un F1 de 0.
+Sin embargo, su accuracy es del 74,4 %, debido a que esta es la proporción de casos "Improve" en el conjunto de entrenamiento.
+Esta es una de las razones por las que no usamos la accuracy como métrica principal, ya que un modelo que no ha aprendido nada parece acertar en casi tres de cada cuatro casos.
+
+Salvo la accuracy, estos valores no dependen de los datos sino de cómo funciona el modelo, y por eso son iguales en todas las particiones.
+En la práctica, comparar los demás modelos con ZeroR equivale a comprobar si su balanced accuracy supera 0,5.
+
 #### OneR
+
+En esta sección construiremos un modelo OneR como línea base más exigente que ZeroR.
+Para cada atributo, OneR genera una regla que asigna cada uno de sus valores a la clase más frecuente, y se queda con el atributo cuya regla comete menos errores.
+Así comprobamos hasta dónde llega un modelo que usa un único atributo para predecir el efecto percibido de la música.
+
+Usamos una implementación propia (`oner_model`) con una simplificación respecto al algoritmo original.
+Los atributos numéricos con más de 10 valores distintos (como Age, Hours.per.day y BPM) se dividen en 5 tramos según sus cuantiles, mientras que el resto se usan directamente como categorías.
+
+A diferencia de ZeroR, lo entrenamos con up-sampling, ya que sin él casi cualquier regla acabaría prediciendo "Improve" para todos los valores y el modelo sería igual que ZeroR.
 
 ```{r}
 set.seed(42)
 model_oner = train(x_train, y_train, method = oner_model,
                    trControl = ctrl_up, metric = "BalancedAccuracy")
-model_oner$results
+
+model_oner$results %>%
+  select(Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1,
+         SensSD, SpecSD, BalancedAccuracySD) %>%
+  round(3)
 ```
 
-Atributo elegido por el modelo final, regla generada y tasa de error en entrenamiento de los mejores atributos:
+En validación cruzada, OneR obtiene una balanced accuracy de 0,526, apenas por encima del 0,5 de ZeroR, y esa diferencia es menor que su desviación típica entre particiones (0,066).
+La sensibilidad y la especificidad también varían mucho de una partición a otra (desviaciones de 0,18 y 0,17).
+Su accuracy (49,3 %) es incluso más baja que la de ZeroR (74,4 %), ya que, a diferencia de este, predice "Not.improve" en muchos casos.
+
+Para ver qué regla ha aprendido nuestro modelo entre todas las posibles, mostramos el atributo elegido por el modelo final, la regla generada y la tasa de error de los mejores atributos.
+Estos errores se calculan sobre el conjunto de entrenamiento con up-sampling, así que las clases están igualadas y un error de 0,5 sería el de una regla al azar.
 
 ```{r}
-model_oner$finalModel$col
-model_oner$finalModel$pred
-head(model_oner$finalModel$errors, 10)
+cat("Atributo elegido:", model_oner$finalModel$col, "\n\n")
+
+cat("Regla (valor del atributo -> clase predicha):\n")
+print(model_oner$finalModel$pred)
+
+cat("\nTasa de error en entrenamiento de los 10 mejores atributos:\n")
+print(round(head(model_oner$finalModel$errors, 10), 3))
 ```
 
 La regla elegida usa `While.working`: si la persona escucha música mientras trabaja, predice "Improve" y, si no, "Not.improve".
-Los errores de los mejores atributos son muy parecidos, lo que indica que ningún atributo por separado discrimina bien entre las dos clases.
-Su balanced accuracy en validación cruzada apenas supera a la de ZeroR.
+`Instrumentalist` y `Exploratory` empatan con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
+
+Los diez mejores atributos tienen errores muy parecidos (entre 0,42 y 0,44), apenas por debajo del 0,5 de una regla al azar.
+Esto nos indica que ningún atributo por separado sicrimina bien entre las dos clases.
 
 #### kNN
 
