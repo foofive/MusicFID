@@ -27,6 +27,7 @@ knitr::opts_chunk$set(echo = TRUE)
 # install.packages("plotly")
 # install.packages("Rtsne")
 # install.packages("cluster")
+# install.packages("gridExtra")
 
 library(tidyverse)
 library(caret)
@@ -1222,12 +1223,13 @@ knss <- regression_train_knn(
 ### Aprendizaje no supervisado
 
 El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar las variables objetivo `Anxiety`, `Depression`, `Insomnia`, `OCD` y `Music.effects` para construir los grupos y mantener el entrenamiento no supervisado.
-Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enferemedades.
+Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enfermedades.
 
 Para este estudio hemos utilizado el subconjunto limpio obtenido al eliminar las filas sin variables consideradas objetivo.
 Al igual que en clasificación, unificamos los casos de no mejoría en la variable `Music.effects`.
 Como K-means calcula distancias, hemos estandarizado las variables numéricas y las variables categóricas u ordinales ya codificadas para que ninguna escala domine artificialmente la agrupación.
 Los outliers numéricos relevantes ya fueron tratados en el preprocesamiento.
+Guardamos también el género favorito de cada persona antes de estandarizar, porque lo usaremos para interpretar los grupos.
 
 ```{r}
 source("scripts/no_supervised_learning.R")
@@ -1237,7 +1239,12 @@ musicmh_nosup = remove_na_target_rows_classification(musicmh)
 musicmh_nosup = binarize_music_effects(musicmh_nosup)
 targets_nosup = musicmh_nosup %>% select(Anxiety, Depression, Insomnia, OCD, Music.effects)
 musicmh_nosup = musicmh_nosup %>% select(-all_of(names(targets_nosup)))
+
+genre_cols = grep("^Fav_genre", names(musicmh_nosup), value = TRUE)
+fav_genre_nosup = sub("Fav_genre", "", genre_cols[max.col(musicmh_nosup[, genre_cols], ties.method = "first")])
+
 musicmh_nosup = standardise_data(musicmh_nosup)
+dim(musicmh_nosup)
 ```
 
 #### K-Means
@@ -1247,8 +1254,7 @@ Después recalcula iterativamente los centros hasta que las asignaciones converg
 
 Como entradas recibe el conjunto de datos, el número de clusters `k` y el criterio de convergencia.
 Para seleccionar el valor de `k` hemos explorado valores entre 2 y 40, aplicando el método del codo en función del WCSS total de cada valor y Silhouette para seleccionar el valor final de `k`.
-Se han usado 70 inicializaciones distintas (`nstart = 70`) y se ha conservado la mejor solución, haciendo el resultado menos dependiente de la elección inicial de los centros, especialmete en casos con gran número de centros.
-Observando la gráfica, vemos que el valor máximo de Silhouette coincide con donde se encuentra el codo en el método del codo, por esto mismo, seleccionamos `k = 16`.
+Se han usado 70 inicializaciones distintas (`nstart = 70`) y se ha conservado la mejor solución, haciendo el resultado menos dependiente de la elección inicial de los centros, especialmente en casos con gran número de centros.
 
 ```{r}
 set.seed(34)
@@ -1256,105 +1262,43 @@ set.seed(34)
 km_dist = dist(musicmh_nosup)
 
 ks = 2:40
+res = kmeans_k_metrics(musicmh_nosup, ks, km_dist, nstart = 70)
+plot_elbow_silhouette(ks, res["sse", ], res["sil", ], "K-means")
 
-res = sapply(ks, function(k) {
-  km = kmeans(musicmh_nosup, centers = k, nstart = 70)
-  c(sse = km$tot.withinss,
-    sil = mean(silhouette(km$cluster, km_dist)[, 3]))
-})
-
-sse <- res["sse", ]
-sil <- res["sil", ]
-
-
-
-par(mar = c(5, 5, 4, 5))
-
-# SSE (eje izquierdo)
-plot(ks, sse, type = "b", pch = 16, cex = 1.3,
-     xlab = "Número de clusters (k)", ylab = "SSE",
-     xlim = c(1, 40), ylim = c(0, max(sse)),
-     xaxt = "n")
-axis(side = 1, at = seq(0, 40, by = 2))
-
-# Silhouette (eje derecho)
-par(new = TRUE)
-plot(ks, sil, type = "b", pch = 1, cex = 1.3,
-     axes = FALSE, xlab = "", ylab = "",
-     xlim = c(1, 40), ylim = range(sil, na.rm = TRUE))
-axis(side = 4)
-mtext("Coeficiente de silhouette", side = 4, line = 3)
-
-# Marca el k con mayor silhouette
-abline(v = ks[which.max(sil)], col = "red", lty = 2)
-
-legend("topright",
-       legend = c("SSE", "Silhouette"),
-       pch = c(16, 1), lty = 1, bty = "o")
-
-kmusic = kmeans(musicmh_nosup, centers = 16, nstart = 70)
+set.seed(34)
+kmusic = kmeans(musicmh_nosup, centers = 16, nstart = 70, iter.max = 50)
 ```
 
-Este análisis permite comparar los grupos obtenidos con la variable `Music.effects`, pero los clusters no reciben etiquetas semánticas automáticamente: una coincidencia o discrepancia debe interpretarse después de asignar cada grupo a las categorías observadas.
+El SSE no presenta un codo marcado, pero el coeficiente de silhouette crece hasta alcanzar su máximo en torno a `k = 15`-`16` (los dos valores están prácticamente empatados) y después desciende.
+Seleccionamos `k = 16`, que coincide además con el valor que obtendremos en el clustering jerárquico.
+En cualquier caso, un silhouette máximo de aproximadamente 0,2 indica una estructura de grupos débil, con bastante solapamiento entre clusters.
 
 #### Clustering jerárquico
 
-El clustering jerárquico construye una estructura de agrupación representada mediante un dendograma, en la que las observaciones más similares se unen antes que las más distintas.
+El clustering jerárquico construye una estructura de agrupación representada mediante un dendrograma, en la que las observaciones más similares se unen antes que las más distintas.
 Utilizamos la distancia euclídea sobre los datos procesados y el método de enlace `ward.D2`, que tiende a formar grupos compactos minimizando la varianza interna.
 
-Aplicamos el algoritmo de clustering jerárquico `hclust` con esa configuración y representamos el dendograma resultante.
+Aplicamos el algoritmo de clustering jerárquico `hclust` con esa configuración y representamos el dendrograma resultante.
 
 ```{r}
 distances = dist(musicmh_nosup)
-hmusic = hclust(distances, method = "ward.D2") 
+hmusic = hclust(distances, method = "ward.D2")
 plot(hmusic,
-     main = "Dendograma del clustering jerárquico",
+     main = "Dendrograma del clustering jerárquico",
      xlab = "Observaciones",
      sub = "Distancia euclídea; método Ward.D2")
 ```
 
-A continuación, calculamos el número de clústers con los mismos métodos usado en K-means.
-El resultado es `k=16` casualmente coincide con K-means.
+A continuación, calculamos el número de clústers con los mismos métodos usados en K-means.
+Como `hclust` no proporciona el SSE, lo calculamos a mano para cada corte del árbol.
+El silhouette máximo se alcanza en `k = 16`, el mismo valor elegido para K-means.
 
 ```{r}
-ks = 2:40
-
-# Calculo de SSE a mano porque hclust no lo proporciona
-res_h = sapply(ks, function(k) {
-  grupos = cutree(hmusic, k = k)
-  c(sse = sse_hclust(musicmh_nosup, grupos),
-    sil = mean(silhouette(grupos, distances)[, 3]))
-})
-
-sse_h = res_h["sse", ]
-sil_h = res_h["sil", ]
-
-par(mar = c(5, 5, 4, 5))
-
-# SSE (eje izquierdo)
-plot(ks, sse_h, type = "b", pch = 16, cex = 1.3,
-     xlab = "Número de clusters (k)", ylab = "SSE",
-     xlim = c(1, 40), ylim = c(0, max(sse_h)),
-     xaxt = "n")
-axis(side = 1, at = seq(0, 40, by = 2))
-
-# Silhouette (eje derecho)
-par(new = TRUE)
-plot(ks, sil_h, type = "b", pch = 1, cex = 1.3,
-     axes = FALSE, xlab = "", ylab = "",
-     xlim = c(1, 40), ylim = range(sil_h, na.rm = TRUE))
-axis(side = 4)
-mtext("Coeficiente de silhouette", side = 4, line = 3)
-
-# Marca el k con mayor silhouette
-abline(v = ks[which.max(sil_h)], col = "red", lty = 2)
-
-legend("topright",
-       legend = c("SSE", "Silhouette"),
-       pch = c(16, 1), lty = 1, bty = "o")
+res_h = hclust_k_metrics(musicmh_nosup, hmusic, ks, distances)
+plot_elbow_silhouette(ks, res_h["sse", ], res_h["sil", ], "Clustering jerárquico")
 ```
 
-Finalmente, representamos el dendograma resultante con los cortes.
+Finalmente, representamos el dendrograma resultante con los cortes.
 
 ```{r}
 k_h = 16
@@ -1362,7 +1306,7 @@ k_h = 16
 hmusic_clust = cutree(hmusic, k = k_h)
 
 plot(hmusic,
-     main = "Dendograma del clustering jerárquico",
+     main = "Dendrograma del clustering jerárquico",
      xlab = "Observaciones",
      sub = "Distancia euclídea; método Ward.D2")
 rect.hclust(hmusic, k = k_h)
@@ -1370,7 +1314,7 @@ rect.hclust(hmusic, k = k_h)
 
 #### Representación con t-SNE
 
-El dataset procesado tiene 45 variables, por lo que resulta difícil representar directamente sus relaciones.
+El dataset procesado tiene 40 variables, por lo que resulta difícil representar directamente sus relaciones.
 Hemos aplicado t-SNE para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
 Estas visualizaciones sirven para explorar la estructura local del conjunto y comparar los clusters, aunque las distancias globales y los ejes de t-SNE no tienen una interpretación directa.
 
@@ -1439,39 +1383,138 @@ plot_tsne_3d(hcl_tsne_df3D,"Visualización grupos jerárquico")
 
 ### Análisis de resultados
 
-Ambos algoritmos enfrentados en su representación 2D y comparativa con la clasificación real.
+Para comparar dos particiones utilizamos el índice de Rand ajustado (ARI).
+Vale 1 cuando las dos particiones son idénticas y en torno a 0 cuando coinciden lo mismo que dos particiones aleatorias, sin importar cómo se numeren los grupos.
+Lo usamos tanto para comparar K-means con el jerárquico como para comparar cada uno con las etiquetas reales.
+
+Como el ARI es muy exigente cuando el objetivo tiene 11 niveles (0-10) y los clusters no tienen por qué corresponderse con ellos uno a uno, lo completamos con un contraste que comprueba si la distribución de cada objetivo cambia entre clusters: Kruskal-Wallis para los niveles de los trastornos y chi-cuadrado para `Music.effects`.
+Un p-valor bajo (< 0,05) indicaría que algún cluster tiene niveles distintos del resto, aunque el ARI sea bajo.
+
+#### K-means frente a jerárquico
 
 ```{r}
-
-targets_plots = build_targets_tsne_plots(tsne2D, targets_nosup)
-
-
-subplot(kmeans2d, jerarquico2d, targets_plots$Insomnia,nrows = 2)
+cat("ARI K-means vs jerárquico:", round(adjusted_rand_index(kmusic$cluster, hmusic_clust), 3), "\n")
 ```
 
-Las gráficas permiten comprobar si ambos métodos forman regiones similares.
-Las etiquetas de color representan los clusters calculados, mientras que las variables externas se muestran únicamente para interpretar si los grupos se corresponden con la percepción del efecto musical.
+Ambos algoritmos llegan a particiones muy parecidas, como ya se intuía en las representaciones t-SNE.
 
-#### Redución de dimensionalidad mediante PCA
+#### Relación de los clusters con el género favorito
 
-Aplicamos el análisis de componentes principales para reducir el número de variables manteniendo aproximadamente entre el 80 % y el 85 % de la variabilidad original.
-PCA crea combinaciones lineales no correlacionadas de las variables originales y permite conservar la mayor parte de la información con menos componentes.
+El hecho de que el número óptimo de grupos sea 16, el mismo que el número de géneros favoritos posibles, nos hizo sospechar que los clusters estuvieran recuperando esta variable.
+Enfrentamos cada cluster con el género favorito de las personas que contiene.
 
-En este caso, excluimos `Music.effects` de PCA y volvemos a incluirla solo al interpretar los grupos obtenidos.
-Antes de calcular los componentes, escalamos y centramos las variables predictoras para evitar que las diferencias de unidades influyan de forma desproporcionada.
+```{r fig.height = 6, fig.width = 10}
+cat("ARI K-means vs género favorito:", round(adjusted_rand_index(kmusic$cluster, fav_genre_nosup), 3), "\n")
+cat("ARI jerárquico vs género favorito:", round(adjusted_rand_index(hmusic_clust, fav_genre_nosup), 3), "\n")
+
+plot_clusters_vs_genre(kmusic$cluster, fav_genre_nosup, "K-means: género favorito en cada cluster")
+plot_clusters_vs_genre(hmusic_clust, fav_genre_nosup, "Jerárquico: género favorito en cada cluster")
+```
+
+La sospecha se confirma: prácticamente cada cluster está formado por las personas de un único género favorito.
+La causa está en la codificación *one-hot* de `Fav.genre`: tras estandarizar, una variable binaria con pocos unos toma valores muy altos para esas observaciones (por ejemplo, unas pocas personas tienen Latin o Gospel como género favorito, y su columna llega a valores de 19 y 11 desviaciones típicas).
+Estas 16 columnas dominan la distancia euclídea y los algoritmos acaban separando a las personas por su género favorito, que es una agrupación trivial.
+
+#### Comparación con los valores reales
+
+Enfrentamos sobre la misma proyección t-SNE los clusters de ambos algoritmos con los valores reales de cada objetivo.
+
+```{r fig.height = 16, fig.width = 11}
+plot_clusters_vs_targets(tsne2D, kmusic$cluster, hmusic_clust, targets_nosup)
+```
 
 ```{r}
-features_pca = musicmh_nosup
-pre_pca = preProcess(features_pca, method = c("center", "scale"))
-features_scaled = predict(pre_pca, features_pca)
+compare_clusters_with_targets(kmusic$cluster, hmusic_clust, targets_nosup)
+```
 
-pca_result = prcomp(features_scaled, center = FALSE, scale. = FALSE)
+Mientras los clusters forman regiones bien definidas en la proyección, los valores de los objetivos aparecen mezclados por todo el espacio, sin zonas donde predomine un nivel concreto de un trastorno o un efecto de la música.
+El ARI frente a todos los objetivos es prácticamente 0, por lo que los grupos no se corresponden con ellos.
+Los contrastes solo detectan diferencias en la depresión (p-valor en torno a 0,02-0,03), lo cual es coherente con que los clusters sean los géneros favoritos: en la exploración ya vimos que el nivel medio de depresión varía ligeramente según el género favorito, siendo mayor en Lofi, Hip hop o Rock y menor en R&B o Rap.
+
+#### Clustering sin el género favorito
+
+Para evitar que el género favorito domine la agrupación repetimos el proceso eliminando sus 16 columnas.
+No perdemos la información sobre los gustos musicales, ya que las 16 columnas `Frequency` recogen con qué frecuencia escucha cada persona cada género.
+Al tener menos variables y una estructura menos marcada, exploramos valores de `k` entre 2 y 15.
+
+```{r fig.width = 12, fig.height = 5}
+musicmh_nosup_sg = musicmh_nosup %>% select(-starts_with("Fav_genre"))
+dim(musicmh_nosup_sg)
+
+ks_sg = 2:15
+distances_sg = dist(musicmh_nosup_sg)
+hmusic_sg = hclust(distances_sg, method = "ward.D2")
+
+set.seed(34)
+res_sg = kmeans_k_metrics(musicmh_nosup_sg, ks_sg, distances_sg, nstart = 70)
+res_h_sg = hclust_k_metrics(musicmh_nosup_sg, hmusic_sg, ks_sg, distances_sg)
+
+par(mfrow = c(1, 2))
+k_km_sg = plot_elbow_silhouette(ks_sg, res_sg["sse", ], res_sg["sil", ], "K-means sin género favorito")
+k_h_sg = plot_elbow_silhouette(ks_sg, res_h_sg["sse", ], res_h_sg["sil", ], "Jerárquico sin género favorito")
+par(mfrow = c(1, 1))
+
+c(kmeans = k_km_sg, jerarquico = k_h_sg)
+```
+
+El SSE desciende de forma suave, sin codo, y el silhouette es máximo para `k = 2` en ambos algoritmos, aunque con valores en torno a 0,1, todavía más bajos que antes.
+Al quitar el género favorito desaparecen los grupos artificiales y queda una estructura muy débil.
+
+```{r}
+set.seed(34)
+kmusic_sg = kmeans(musicmh_nosup_sg, centers = k_km_sg, nstart = 70, iter.max = 50)
+hmusic_sg_clust = cutree(hmusic_sg, k = k_h_sg)
+
+table(K_means = kmusic_sg$cluster, Jerarquico = hmusic_sg_clust)
+cat("ARI K-means vs jerárquico:", round(adjusted_rand_index(kmusic_sg$cluster, hmusic_sg_clust), 3), "\n")
+```
+
+Ambos algoritmos coinciden solo parcialmente (ARI en torno a 0,5), lo que vuelve a indicar que la separación entre grupos no es nítida.
+Para interpretar los dos grupos de K-means representamos el valor medio estandarizado de cada variable en cada centro.
+
+```{r fig.height = 7, fig.width = 9}
+as.data.frame(kmusic_sg$centers) %>%
+  mutate(Cluster = factor(row_number())) %>%
+  pivot_longer(-Cluster, names_to = "Variable", values_to = "Media") %>%
+  ggplot(aes(x = reorder(Variable, Media), y = Media, fill = Cluster)) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  labs(x = NULL, y = "Media estandarizada",
+       title = "Perfil de los clusters de K-means sin género favorito")
+```
+
+```{r fig.height = 16, fig.width = 11}
+set.seed(34)
+tsne2D_sg = Rtsne(musicmh_nosup_sg, dims = 2)
+plot_clusters_vs_targets(tsne2D_sg, kmusic_sg$cluster, hmusic_sg_clust, targets_nosup)
+```
+
+```{r}
+compare_clusters_with_targets(kmusic_sg$cluster, hmusic_sg_clust, targets_nosup)
+summarise_targets_by_cluster(kmusic_sg$cluster, targets_nosup)
+```
+
+Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles de cada trastorno y en ambos la mayoría de personas percibe que la música mejora su salud mental, por lo que el ARI sigue siendo prácticamente 0.
+Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oyentes más activos (más jóvenes, más horas de escucha, escuchan con más frecuencia casi todos los géneros, sobre todo Hip hop, Rap, R&B y Lofi, exploran música nueva y escuchan en otros idiomas) del resto.
+En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
+Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
+
+#### Reducción de dimensionalidad mediante PCA
+
+Aplicamos el análisis de componentes principales para reducir el número de variables manteniendo al menos el 80 % de la variabilidad original.
+PCA crea combinaciones lineales no correlacionadas de las variables originales y permite conservar la mayor parte de la información con menos componentes.
+Lo aplicamos sobre el conjunto sin el género favorito, por los motivos explicados en el apartado anterior.
+
+Los objetivos ya están excluidos, y solo se usan al interpretar los grupos obtenidos.
+Como las variables ya están centradas y escaladas, no es necesario volver a estandarizarlas.
+
+```{r}
+pca_result = prcomp(musicmh_nosup_sg, center = FALSE, scale. = FALSE)
 pca_var = pca_result$sdev^2
 pca_cum_var = cumsum(pca_var) / sum(pca_var)
 num_pca = which(pca_cum_var >= 0.80)[1]
 
 pca_scores = pca_result$x[, 1:num_pca]
-pca_scores_df = as.data.frame(pca_scores)
 
 data.frame(
   Componente = seq_along(pca_cum_var),
@@ -1489,51 +1532,75 @@ cat("Número de componentes para alcanzar al menos el 80%:", num_pca, "\n")
 cat("Varianza acumulada:", round(pca_cum_var[num_pca] * 100, 2), "%\n")
 ```
 
-De este modo, reducimos la dimensionalidad conservando una proporción fija de la variabilidad.
-A continuación se repiten K-Means y el clustering jerárquico utilizando exclusivamente las componentes principales seleccionadas.
+La varianza acumulada crece de forma casi lineal, sin componentes que concentren gran parte de la información, lo que ya indica que las variables están poco correlacionadas entre sí.
+A continuación se repiten K-Means y el clustering jerárquico utilizando exclusivamente las componentes principales seleccionadas, eligiendo `k` de la misma forma.
 
-##### K-Means tras PCA
-
-```{r}
-kmusic_pca = kmeans(pca_scores, centers = 20, nstart = 20)
-
-pca_tsne = Rtsne(pca_scores, dims = 2)
-
-pca_kmeans_df = data.frame(
-  X = pca_tsne$Y[, 1],
-  Y = pca_tsne$Y[, 2],
-  cluster = factor(kmusic_pca$cluster),
-  efecto = target_nosup
-)
-
-pca_kmeans_fig = plot_tsne_2d(pca_kmeans_df, "K-Means tras PCA representado con t-SNE")
-pca_kmeans_fig
-```
-
-K-Means calcula ahora los centros y las distancias sobre las componentes principales en lugar de hacerlo sobre las 45 variables originales.
-Esta representación sirve para observar si la reducción preserva una estructura compatible con los grupos obtenidos.
-
-##### Clustering jerárquico tras PCA
-
-```{r}
+```{r fig.width = 12, fig.height = 5}
 distances_pca = dist(pca_scores)
 hmusic_pca = hclust(distances_pca, method = "ward.D2")
-hmusic_pca_clust = cutree(hmusic_pca, k = 20)
 
-pca_hcl_df = data.frame(
-  X = pca_tsne$Y[, 1],
-  Y = pca_tsne$Y[, 2],
-  cluster = factor(hmusic_pca_clust),
-  efecto = target_nosup
-)
+set.seed(34)
+res_pca = kmeans_k_metrics(pca_scores, ks_sg, distances_pca, nstart = 70)
+res_h_pca = hclust_k_metrics(pca_scores, hmusic_pca, ks_sg, distances_pca)
 
-pca_hcl_fig = plot_tsne_2d(pca_hcl_df, "Clustering jerárquico tras PCA representado con t-SNE")
-pca_hcl_fig
+par(mfrow = c(1, 2))
+k_km_pca = plot_elbow_silhouette(ks_sg, res_pca["sse", ], res_pca["sil", ], "K-means tras PCA")
+k_h_pca = plot_elbow_silhouette(ks_sg, res_h_pca["sse", ], res_h_pca["sil", ], "Jerárquico tras PCA")
+par(mfrow = c(1, 1))
+
+c(kmeans = k_km_pca, jerarquico = k_h_pca)
 ```
-
-La comparación de estos resultados con los obtenidos antes de PCA permite evaluar si la reducción de dimensionalidad simplifica los datos sin eliminar los patrones principales.
-Debemos interpretarla con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
 
 ```{r}
-subplot(pca_kmeans_fig, pca_hcl_fig, plot_tsne_2d(pca_kmeans_df, true_groups = T), nrows = 2)
+set.seed(34)
+kmusic_pca = kmeans(pca_scores, centers = k_km_pca, nstart = 70, iter.max = 50)
+hmusic_pca_clust = cutree(hmusic_pca, k = k_h_pca)
+
+table(K_means = kmusic_pca$cluster, Jerarquico = hmusic_pca_clust)
+cat("ARI K-means vs jerárquico:", round(adjusted_rand_index(kmusic_pca$cluster, hmusic_pca_clust), 3), "\n")
+cat("ARI K-means con PCA vs sin PCA:", round(adjusted_rand_index(kmusic_pca$cluster, kmusic_sg$cluster), 3), "\n")
 ```
+
+```{r fig.height = 16, fig.width = 11}
+set.seed(34)
+tsne2D_pca = Rtsne(pca_scores, dims = 2)
+plot_clusters_vs_targets(tsne2D_pca, kmusic_pca$cluster, hmusic_pca_clust, targets_nosup)
+```
+
+```{r}
+compare_clusters_with_targets(kmusic_pca$cluster, hmusic_pca_clust, targets_nosup)
+summarise_targets_by_cluster(kmusic_pca$cluster, targets_nosup)
+```
+
+Tras PCA el número de grupos óptimo sigue siendo 2 y el silhouette mejora ligeramente (de 0,10 a 0,12), ya que al descartar las componentes de menor varianza se elimina parte del ruido.
+Aun así, la partición de K-means es prácticamente la misma que sin PCA (ARI cercano a 1 entre ambas), con los mismos dos perfiles de oyentes y las mismas diferencias en los objetivos.
+El jerárquico coincide algo menos con K-means que antes (ARI en torno a 0,4).
+Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
+Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
+
+#### Resumen
+
+```{r}
+data.frame(
+  Configuracion = c("Todas las variables (k = 16)", "Sin género favorito", "Sin género favorito + PCA"),
+  Variables = c(ncol(musicmh_nosup), ncol(musicmh_nosup_sg), ncol(pca_scores)),
+  k = c(16, k_km_sg, k_km_pca),
+  Silhouette_kmeans = c(res["sil", ks == 16], max(res_sg["sil", ]), max(res_pca["sil", ])),
+  ARI_kmeans_jerarquico = c(adjusted_rand_index(kmusic$cluster, hmusic_clust),
+                            adjusted_rand_index(kmusic_sg$cluster, hmusic_sg_clust),
+                            adjusted_rand_index(kmusic_pca$cluster, hmusic_pca_clust))
+) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+#### Conclusiones
+
+En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0.
+Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
+Al eliminarlo, los datos no presentan una estructura de grupos clara (silhouette en torno a 0,1) y la mejor partición separa a los oyentes más activos del resto.
+Los oyentes más activos perciben con algo más de frecuencia que la música mejora su salud mental, pero la diferencia es pequeña.
+La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los grupos, pero no cambia la partición ni la acerca a los objetivos.
+
+Este resultado es coherente con lo observado en la exploración y en el aprendizaje supervisado: los hábitos de escucha están muy poco relacionados con los niveles de los trastornos y solo débilmente con el efecto percibido, por lo que no cabe esperar que unos grupos construidos solo con ellos los separen.
+
+Como trabajo futuro se podrían probar otros enfoques de clustering, como algoritmos basados en densidad (DBSCAN o HDBSCAN), que no fuerzan a asignar todas las observaciones a un grupo y pueden detectar ruido, o métodos pensados para datos mixtos como K-prototypes o PAM con la distancia de Gower, que tratan las variables categóricas sin necesidad de codificarlas como *one-hot*.
