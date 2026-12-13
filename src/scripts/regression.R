@@ -36,43 +36,43 @@ regression_get_cor = function(data, threshold = 0.25) {
 }
 
 regression_standardize = function(data) {
-  standardized = preProcess(data, method = c("center", "scale"))
+  standardized = preProcess(data, method = c("zv", "center", "scale"))
   return (predict(standardized, data))
 }
 
 regression_standardize_except = function(data, except) {
-  standardized = preProcess(data, method = c("center", "scale"))
+  standardized = preProcess(data, method = c("zv", "center", "scale"))
   out = (predict(standardized, data))
   out[[except]] <- data[[except]]
   return (out)
 }
 
-regression_train_models = function(data, k) {
+regression_train_models = function(anxiety_data, depression_data, insomnia_data, ocd_data, num_folds) {
   train_control = trainControl(
     method = "cv",
-    number = k
+    number = num_folds
   )
   return (
     list(
-      train(Anxiety~., data = data, method = "lm", trControl = train_control),
-      train(Depression~., data = data, method = "lm", trControl = train_control),
-      train(Insomnia~., data = data, method = "lm", trControl = train_control),
-      train(OCD~., data = data, method = "lm", trControl = train_control)
+      train(Anxiety~., data = anxiety_data, method = "lm", trControl = train_control),
+      train(Depression~., data = depression_data, method = "lm", trControl = train_control),
+      train(Insomnia~., data = insomnia_data, method = "lm", trControl = train_control),
+      train(OCD~., data = ocd_data, method = "lm", trControl = train_control)
     )
   )
 }
 
-regression_train_knn = function(anxiety_data, depression_data, insomnia_data, ocd_data, k) {
+regression_train_knn = function(anxiety_data, depression_data, insomnia_data, ocd_data, num_folds, tune_grid) {
   train_control = trainControl(
     method = "cv",
-    number = k
+    number = num_folds
   )
   return (
     list(
-      train(Anxiety~., data = anxiety_data, method = "lm"),
-      train(Depression~., data = depression_data, method = "lm"),
-      train(Insomnia~., data = insomnia_data, method = "lm"),
-      train(OCD~., data = ocd_data, method = "lm")
+      train(Anxiety~., data = anxiety_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
+      train(Depression~., data = depression_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
+      train(Insomnia~., data = insomnia_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
+      train(OCD~., data = ocd_data, method = "knn", trControl = train_control, tuneGrid = tune_grid)
     )
   )
 }

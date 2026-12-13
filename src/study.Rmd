@@ -43,15 +43,15 @@ library(cluster)
 
 Trabajo realizado por el *Equipo 4*, compuesto por:
 
--   Emilio Manuel Vázquez Cruz
+- Emilio Manuel Vázquez Cruz
 
--   María Quirós Quiroga
+- María Quirós Quiroga
 
--   Guillermo Rodríguez Narbona
+- Guillermo Rodríguez Narbona
 
--   Esther Rocío Valladolid Ortiz
+- Esther Rocío Valladolid Ortiz
 
--   Guillermo Ciria González
+- Guillermo Ciria González
 
 ## Objetivos del estudio
 
@@ -59,21 +59,19 @@ Este trabajo analiza la relación entre los hábitos de escucha de música y la 
 
 Abordamos dos problemas de aprendizaje supervisado:
 
-1\.
-**Efecto percibido de la música** (Music.effects).
+1\. **Efecto percibido de la música** (Music.effects).
 Clasificamos si la persona percibe que la música mejora su salud mental o no.
 Con las categorías:
 
--   Mejora: La música mejora la salud mental.
+- Mejora: La música mejora la salud mental.
 
--   No mejora: La música empeora la salud mental o no tiene efecto sobre la misma.
+- No mejora: La música empeora la salud mental o no tiene efecto sobre la misma.
 
-2\.
-**Niveles de los trastornos de salud mental** (Anxiety, Depression, Insomnia y OCD).
+2\. **Niveles de los trastornos de salud mental** (Anxiety, Depression, Insomnia y OCD).
 Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques que comparamos:
 
--   **Clasificación**: cada valor entero de la escala es una clase, el modelo predice la clase.
--   **Regresión lineal multivariable**: el modelo estima un valor numérico continuo, que se compara con el valor real.
+- **Clasificación**: cada valor entero de la escala es una clase, el modelo predice la clase.
+- **Regresión lineal multivariable**: el modelo estima un valor numérico continuo, que se compara con el valor real.
 
 Además, abordamos X problemas de aprendizaje no supervisado: [TODO: añadir problemas de aprendizaje no supervisado]
 
@@ -96,41 +94,41 @@ Las variables del dataset se pueden agrupar en cuatro bloques.
 
 **Contexto musical**:
 
--   **Age**: edad del encuestado.
+- **Age**: edad del encuestado.
 
--   **Primary.streaming.service**: servicio de streaming principal usado.
+- **Primary.streaming.service**: servicio de streaming principal usado.
 
--   **Hours.per.day**: horas al día dedicadas a escuchar música.
+- **Hours.per.day**: horas al día dedicadas a escuchar música.
 
--   **While.working**: si escucha música mientras trabaja o no.
+- **While.working**: si escucha música mientras trabaja o no.
 
--   **Instrumentalist**: si toca un instrumento de forma habitual o no.
+- **Instrumentalist**: si toca un instrumento de forma habitual o no.
 
--   **Composer**: si compone música o no.
+- **Composer**: si compone música o no.
 
--   **Exploratory**: si explora activamente nuevos artistas o géneros.
+- **Exploratory**: si explora activamente nuevos artistas o géneros.
 
--   **Foreign.languages**: si escucha habitualmente música con letras en un idioma que no domina.
+- **Foreign.languages**: si escucha habitualmente música con letras en un idioma que no domina.
 
--   **Fav.genre**: género musical favorito o principal.
+- **Fav.genre**: género musical favorito o principal.
 
--   **BPM**: pulsaciones por minuto (tempo) del género favorito.
+- **BPM**: pulsaciones por minuto (tempo) del género favorito.
 
 **Frecuencia de escucha**:
 
--   **Frequency [género]** (16 columnas: Classical, Country, EDM, Folk, Gospel, Hip hop, Jazz, K pop, Latin, Lofi, Metal, Pop, R&B, Rap, Rock y Video game music): frecuencia con la que la persona escucha cada género. Es una escala ordinal: Never (nunca), Rarely (rara vez), Sometimes (a veces) y Very frequently (muy a menudo).
+- **Frequency [género]** (16 columnas: Classical, Country, EDM, Folk, Gospel, Hip hop, Jazz, K pop, Latin, Lofi, Metal, Pop, R&B, Rap, Rock y Video game music): frecuencia con la que la persona escucha cada género. Es una escala ordinal: Never (nunca), Rarely (rara vez), Sometimes (a veces) y Very frequently (muy a menudo).
 
 **Salud mental autoinformada**:
 
--   **Anxiety**, **Depression**, **Insomnia** y **OCD**: niveles de ansiedad, depresión, insomnio y TOC que la persona percibe en sí misma, en una escala de 0 (no lo experimenta) a 10 (lo experimenta de forma regular, constante o extrema).
+- **Anxiety**, **Depression**, **Insomnia** y **OCD**: niveles de ansiedad, depresión, insomnio y TOC que la persona percibe en sí misma, en una escala de 0 (no lo experimenta) a 10 (lo experimenta de forma regular, constante o extrema).
 
 **Otras variables**:
 
--   **Timestamp**: momento en el que respondió la encuesta.
+- **Timestamp**: momento en el que respondió la encuesta.
 
--   **Music.effects**: si la persona considera que la música mejora, empeora o no tiene efecto sobre la salud mental.
+- **Music.effects**: si la persona considera que la música mejora, empeora o no tiene efecto sobre la salud mental.
 
--   **Permissions**: si se dio permiso para publicar los datos de la encuesta.
+- **Permissions**: si se dio permiso para publicar los datos de la encuesta.
 
 ## Lectura
 
@@ -164,25 +162,25 @@ str(raw_musicmh)
 
 Hay 26 variables de texto (char):
 
--   Las 16 columnas de frecuencia de escucha de cada género.
+- Las 16 columnas de frecuencia de escucha de cada género.
 
--   Las respuestas de Sí/No (While.working, Instrumentalist, Composer, Exploratory, Foreign.languages).
+- Las respuestas de Sí/No (While.working, Instrumentalist, Composer, Exploratory, Foreign.languages).
 
--   El género favorito (Fav.genre).
+- El género favorito (Fav.genre).
 
--   El efecto percibido de la música (Music.effects).
+- El efecto percibido de la música (Music.effects).
 
--   La fecha de realización del formulario (Timestamp).
+- La fecha de realización del formulario (Timestamp).
 
--   El servicio de streaming principal (Primary.streaming.service).
+- El servicio de streaming principal (Primary.streaming.service).
 
--   El permiso para publicar los datos (Permissions).
+- El permiso para publicar los datos (Permissions).
 
 Las 7 variables restantes son numéricas:
 
--   Enteros (int): Age y BPM.
+- Enteros (int): Age y BPM.
 
--   Números decimales (num): Hours.per.day, Anxiety, Depression, Insomnia y OCD.
+- Números decimales (num): Hours.per.day, Anxiety, Depression, Insomnia y OCD.
 
 Tendremos que convertir las variables de texto que queremos usar a sus tipos adecuados durante el preprocesamiento.
 Además, es interesante que aunque la descripción las presenta como una escala de 0 a 10, algunas respuestas tienen valores decimales, por lo que no son enteros, sino numéricas.
@@ -198,17 +196,16 @@ El resumen nos indica algunos puntos que tendremos que tener en cuenta.
 
 Por un lado, podemos observar los valores ausentes de las variables numéricas:
 
--   Age: 1 valor ausente.
+- Age: 1 valor ausente.
 
--   BPM: 107 valores ausentes.
-    En las variables de texto, summary() solo muestra la longitud, la clase y el modo, así que sus valores ausentes (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) se contarán en el preprocesado.
+- BPM: 107 valores ausentes.
+  En las variables de texto, summary() solo muestra la longitud, la clase y el modo, así que sus valores ausentes (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) se contarán en el preprocesado.
 
 Además, podemos observar algunos valores extraños en las variables numéricas:
 
--   En el BPM, el valor mínimo es 0 y el máximo es 1,00e+09, lo cual conociendo el dominio es claramente un error que deberemos tratar.
+- En el BPM, el valor mínimo es 0 y el máximo es 1,00e+09, lo cual conociendo el dominio es claramente un error que deberemos tratar.
 
--   En las horas al día, el valor mínimo es 0 y el máximo 24.
-    El 0 indica que la persona no escucha música a diario, lo que es poco habitual en una encuesta sobre música, y el 24 implica escuchar durante todo el día.
+- En las horas al día, el valor mínimo es 0 y el máximo 24. El 0 indica que la persona no escucha música a diario, lo que es poco habitual en una encuesta sobre música, y el 24 implica escuchar durante todo el día.
 
 También nos confirma que para las variables de salud mental (Anxiety, Depression, Insomnia y OCD) no tenemos este problema de valores extraños, ya que los valores mínimo y máximo coinciden con los esperados (0 y 10).
 Por otro lado, podemos observar que la edad mediana es de 21 años, lo que confirma que la muestra es joven.
@@ -229,11 +226,11 @@ source("scripts/preprocessing.R")
 Para limpiar el dataset, eliminamos las columnas que no son relevantes y no aportan información al estudio.
 Estas son:
 
--   Timestamp: registra la fecha y hora en la que se envió el formulario, no aporta información sobre música ni salud mental.
+- Timestamp: registra la fecha y hora en la que se envió el formulario, no aporta información sobre música ni salud mental.
 
--   Permissions: todos los registros del dataset han dado permiso, por lo que tiene el mismo valor para todos y no aporta información.
+- Permissions: todos los registros del dataset han dado permiso, por lo que tiene el mismo valor para todos y no aporta información.
 
--   Primary.streaming.service: no responde a ninguna de nuestras preguntas.
+- Primary.streaming.service: no responde a ninguna de nuestras preguntas.
 
 Usamos la función remove_noise_columns sobre nuestro dataset para eliminar estas columnas:
 
@@ -260,19 +257,19 @@ summary(musicmh)
 Ahora que las variables de texto son factores, podemos observar sus valores ausentes.
 Estos recuentos son previos a la eliminación de la fila con más NA, que se explica más adelante:
 
--   Age: 1 NA
+- Age: 1 NA
 
--   While.working: 3 NAs
+- While.working: 3 NAs
 
--   Instrumentalist: 4 NAs
+- Instrumentalist: 4 NAs
 
--   Composer: 1 NA
+- Composer: 1 NA
 
--   Foreign.languages: 4 NAs
+- Foreign.languages: 4 NAs
 
--   BPM: 107 NAs
+- BPM: 107 NAs
 
--   Music.effects: 8 NAs
+- Music.effects: 8 NAs
 
 Trataremos estos valores en una sección posterior, ya que para poder imputarlos primero debemos tratar los outliers de la variable BPM.
 
@@ -293,8 +290,7 @@ Por otro lado, para codificar las variables nominales usamos la función nominal
 Esta función usa el método dummyVars() para crear una variable para cada nivel del factor, esto lo aplicamos sobre la única variable nominal que tenemos, Fav.genre que tiene 16 valores.
 El resultado es un dataset con 16 columnas nuevas, una por cada valor de Fav.genre, con valores 0 o 1 indicando si la persona tiene ese género favorito o no.
 La columna original Fav.genre se elimina.
-Como cada persona tiene un único género favorito, en cada fila solo una de las 16 columnas vale 1.
-Por eso las columnas no son independientes, algo que hay que tener en cuenta en la regresión.
+Como cada persona tiene un único género favorito, en cada fila solo una de las 16 columnas vale 1. Por eso las columnas no son independientes, algo que hay que tener en cuenta en la regresión.
 
 ```{r}
 musicmh = nominal_cols_encoder(musicmh)
@@ -332,12 +328,11 @@ subplot(p1)
 Para considerar un valor como outlier nos vamos a basar en el dominio de la variable.
 Hemos consultado las siguientes webs de metrónomos en línea y una web del BPM habitual por género musical:
 
--   <https://www.musicca.com/es/metronomo>
--   <https://www.imusic-school.com/es/herramientas/metronomo-en-linea/>
--   <https://es.wikipedia.org/wiki/Pulsaciones_por_minuto>
+- <https://www.musicca.com/es/metronomo>
+- <https://www.imusic-school.com/es/herramientas/metronomo-en-linea/>
+- <https://es.wikipedia.org/wiki/Pulsaciones_por_minuto>
 
-Tomamos 20 y 240 BPM como límites amplios que cubren los tempos habituales, y consideramos anómalos los valores por debajo de 20 o por encima de 240.
-Para eliminar estos valores, hemos creado la función remove_outlier_bpm_values.
+Tomamos 20 y 240 BPM como límites amplios que cubren los tempos habituales, y consideramos anómalos los valores por debajo de 20 o por encima de 240. Para eliminar estos valores, hemos creado la función remove_outlier_bpm_values.
 
 ```{r}
 musicmh = remove_outlier_bpm_values(musicmh)
@@ -365,8 +360,7 @@ sorted_nas = return_sorted_na_per_row_if_present(musicmh)
 head(sorted_nas)
 ```
 
-Podemos observar que el ejemplo con mayor número de NAs tiene 6.
-Esto corresponde a 6 de las 30 variables que quedan tras la limpieza (un 20 %).
+Podemos observar que el ejemplo con mayor número de NAs tiene 6. Esto corresponde a 6 de las 30 variables que quedan tras la limpieza (un 20 %).
 Consideramos que hacer una imputación de tantos atributos sería generar una muestra muy artificial, así que hemos decidido eliminarla usando la función anti_join() de dplyr:
 
 ```{r}
@@ -405,9 +399,9 @@ sum(is.na(musicmh))
 Antes de empezar a entrenar nuestros modelos, vamos a explorar un poco nuestras variables y sus relaciones.
 Queremos comprobar principalmente tres cosas:
 
--   La distribución de los niveles de salud mental y del efecto percibido de la música.
--   Las relaciones entre predictores.
--   Los valores extremos de las horas.
+- La distribución de los niveles de salud mental y del efecto percibido de la música.
+- Las relaciones entre predictores.
+- Los valores extremos de las horas.
 
 ### Distribución de los niveles de salud mental
 
@@ -425,8 +419,7 @@ musicmh |>
 
 Los cuatro niveles se distribuyen de forma distinta.
 El TOC (OCD) concentra la mayoría de respuestas en el valor 0 (alrededor de 250 personas).
-El insomnio tiene una distribución similar, con un pico de alrededor de 150 personas en el 0.
-En cambio, la ansiedad se concentra en valores altos, siendo el 7 el más frecuente (casi 125 personas).
+El insomnio tiene una distribución similar, con un pico de alrededor de 150 personas en el 0. En cambio, la ansiedad se concentra en valores altos, siendo el 7 el más frecuente (casi 125 personas).
 Por otro lado, la depresión tiene una distribución donde los valores se encuentran más repartidos.
 Además, hay algunos valores decimales con uno o dos casos, que deberemos tratar.
 
@@ -444,11 +437,11 @@ musicmh |>
 
 Recuentos de la variable Music.effects, sin sus valores ausentes:
 
--   "Improve" tiene alrededor de 540 respuestas.
+- "Improve" tiene alrededor de 540 respuestas.
 
--   "No effect" tiene alrededor de 170 respuestas.
+- "No effect" tiene alrededor de 170 respuestas.
 
--   "Worsen" solo 17.
+- "Worsen" solo 17.
 
 Esto hay que tenerlo en cuenta al usar la variable como objetivo.
 
@@ -577,14 +570,12 @@ Primero representamos la ansiedad frente a las horas de escucha:
 dispersion_trastorno(musicmh_vis, "Anxiety")
 ```
 
-Podemos observar que los oyentes de Rock son los que presentan niveles de ansiedad más altos, con más de un 60 % considerando su nivel de ansiedad superior a 5.
-Además, destaca una burbuja grande de oyentes de este género con nivel 7 de ansiedad que solo escuchan 2 horas diarias de Rock.
+Podemos observar que los oyentes de Rock son los que presentan niveles de ansiedad más altos, con más de un 60 % considerando su nivel de ansiedad superior a 5. Además, destaca una burbuja grande de oyentes de este género con nivel 7 de ansiedad que solo escuchan 2 horas diarias de Rock.
 
 Por otro lado, los oyentes de música clásica tienen una media de ansiedad ligeramente más baja que el resto de géneros, aunque la diferencia es pequeña.
 También es curioso que los oyentes de música clásica no superan las 8 horas diarias, mientras que en el resto de géneros hay respuestas de 10 horas o más.
 
-Arriba a la derecha aparecen dos oyentes de EDM que declaran 15 y 18 horas diarias, con niveles de ansiedad 8 y 9.
-Y para los oyentes de Rock podemos observar un valor atípico, ya que una persona declara escuchar 24 horas al día.
+Arriba a la derecha aparecen dos oyentes de EDM que declaran 15 y 18 horas diarias, con niveles de ansiedad 8 y 9. Y para los oyentes de Rock podemos observar un valor atípico, ya que una persona declara escuchar 24 horas al día.
 
 #### Depresión frente a horas de escucha
 
@@ -599,13 +590,11 @@ En la gráfica correspondiente a la ansiedad casi la mitad de las personas tení
 En cambio, en la depresión, solo alrededor de un tercio de las personas dicen tener ese nivel y hay muchas más personas en niveles bajos, sobre todo en 0.
 
 Rock tiene las burbujas más grandes por ser el género con más oyentes.
-Se concentran entre 1 y 3 horas y ocupan toda la escala de la depresión, desde 0 hasta 10.
-Entre las personas que escuchan más horas al día destaca la burbuja de 12 horas con nivel 10, que corresponde a tres oyentes.
+Se concentran entre 1 y 3 horas y ocupan toda la escala de la depresión, desde 0 hasta 10. Entre las personas que escuchan más horas al día destaca la burbuja de 12 horas con nivel 10, que corresponde a tres oyentes.
 En Metal, en cambio, las burbujas más grandes están en niveles bajos (0 y 3), aunque también hay bastantes entre 6 y 8.
 
 Classical es el género con más personas sin depresión.
-Casi uno de cada cuatro oyentes está en el nivel 0, y su burbuja más grande está en 1 hora con depresión 0.
-En EDM, los cinco oyentes que declaran 10 horas o más tienen niveles de depresión entre 7 y 10, pero son muy pocos para sacar conclusiones.
+Casi uno de cada cuatro oyentes está en el nivel 0, y su burbuja más grande está en 1 hora con depresión 0. En EDM, los cinco oyentes que declaran 10 horas o más tienen niveles de depresión entre 7 y 10, pero son muy pocos para sacar conclusiones.
 
 #### Insomnio frente a horas de escucha
 
@@ -640,8 +629,7 @@ Una de cada tres personas tiene un nivel 0 y más de dos tercios están en 3 o m
 De hecho, la burbuja más grande de todas las gráficas está aquí y corresponde a 16 oyentes de Rock que escuchan 3 horas al día y tienen nivel 0.
 
 Además, es el trastorno en el que los géneros se parecen más entre sí.
-En todos ellos entre el 65 % y el 74 % de los oyentes está en 3 o menos, y Classical y Video game music no tienen a nadie por encima de 8.
-Los niveles altos tienen muy pocas personas.
+En todos ellos entre el 65 % y el 74 % de los oyentes está en 3 o menos, y Classical y Video game music no tienen a nadie por encima de 8. Los niveles altos tienen muy pocas personas.
 
 En las cuatro gráficas, la cantidad de horas escuchadas al día no muestra una relación clara con el nivel del trastorno: las burbujas se reparten por toda la escala vertical, sean cuales sean las horas.
 
@@ -735,8 +723,7 @@ ggplot(musicmh_vis, aes(x = Age)) +
 ```
 
 Podemos observar, como preveíamos, que la muestra es muy joven.
-La mayor concentración de encuestados está en torno a los 18 años y la mitad tiene entre 18 y 28.
-La distribución tiene una cola larga hacia la derecha, con personas de hasta 89 años, pero a partir de los 35 hay muchos menos encuestados, así que las conclusiones sobre los grupos de más edad serán menos fiables.
+La mayor concentración de encuestados está en torno a los 18 años y la mitad tiene entre 18 y 28. La distribución tiene una cola larga hacia la derecha, con personas de hasta 89 años, pero a partir de los 35 hay muchos menos encuestados, así que las conclusiones sobre los grupos de más edad serán menos fiables.
 
 #### Niveles de cada trastorno por grupo de edad
 
@@ -789,11 +776,11 @@ Por esto, no eliminamos los valores ausentes de estas variables.
 
 Como vimos en la exploración, las clases de `Music.effects` están muy desbalanceadas:
 
--   "Improve" reúne 542 respuestas (74,5 %).
+- "Improve" reúne 542 respuestas (74,5 %).
 
--   "No effect" 169 (23,2 %).
+- "No effect" 169 (23,2 %).
 
--   "Worsen" solo 17 (2,3 %).
+- "Worsen" solo 17 (2,3 %).
 
 El volumen de ejemplos de "Worsen" es mucho menor que el del resto.
 Por esto, los modelos difícilmente podrían aprender a reconocer esa clase.
@@ -909,8 +896,7 @@ model_zeror$results %>%
 
 Como esperábamos, el modelo predice siempre "Improve".
 Con una sensibilidad de 0, podemos afirmar que no detecta ningún caso de "Not.improve", y la especificidad de 1 nos indica que acierta todos los de "Improve".
-Esto nos da una balanced accuracy de 0,5 y un Kappa y un F1 de 0.
-Sin embargo, su accuracy es del 74,4 %, debido a que esta es la proporción de casos "Improve" en el conjunto de entrenamiento.
+Esto nos da una balanced accuracy de 0,5 y un Kappa y un F1 de 0. Sin embargo, su accuracy es del 74,4 %, debido a que esta es la proporción de casos "Improve" en el conjunto de entrenamiento.
 Esta es una de las razones por las que no usamos la accuracy como métrica principal, ya que un modelo que no ha aprendido nada parece acertar en casi tres de cada cuatro casos.
 
 Salvo la accuracy, estos valores no dependen de los datos sino de cómo funciona el modelo, y por eso son iguales en todas las particiones.
@@ -970,8 +956,7 @@ Como kNN se basa en distancias, antes de entrenarlo tenemos que preprocesar los 
 La eliminación de variables sin varianza es un seguro por si en alguna partición no hay nadie con alguno de los géneros favoritos menos frecuentes, ya que entonces su variable valdría 0 en todos los ejemplos y no se podría escalar.
 Si no hiciéramos el centrado y el escalado, variables con rangos grandes como Age o BPM pesarían mucho más en la distancia que las frecuencias de escucha o las variables binarias (que tienen rangos menores).
 
-Ajustamos k probando los valores impares entre 1 y 51.
-Usamos números impares para evitar empates en el cálculo de la clase mayoritaria entre vecinos, ya que contamos únicamente con dos clases.
+Ajustamos k probando los valores impares entre 1 y 51. Usamos números impares para evitar empates en el cálculo de la clase mayoritaria entre vecinos, ya que contamos únicamente con dos clases.
 Esto supone entrenar 26 modelos en cada una de las 30 particiones de la validación cruzada, por lo que ejecutar esta celda puede tardar varios minutos.
 
 ```{r}
@@ -1036,9 +1021,9 @@ Además, las frecuencias de escucha de géneros parecidos no son independientes 
 
 Entrenamos dos árboles de decisión con `rpart` con distintos criterios para elegir cada división.
 
--   `model_gini`: usa el criterio por defecto, el índice de Gini.
+- `model_gini`: usa el criterio por defecto, el índice de Gini.
 
--   `model_entropy`: usa la entropía o ganancia de información como criterio.
+- `model_entropy`: usa la entropía o ganancia de información como criterio.
 
 En ambos casos, ajustamos el parámetro de complejidad `cp`, encargado de controlar la poda de los árboles resultantes, de forma que una división solo se mantiene si mejora el ajuste en al menos la proporción indicada por `cp`.
 
@@ -1163,9 +1148,9 @@ A continuación se realizará un estudio comparativo entre dos conjuntos modelos
 
 Se compararán así dos técnicas:
 
--   **Clasificación mediante kNN** categorizando previamente las métricas (al ser éstas números enteros entre 0 y 10, se interpretará cada valor como una clase).
+- **Clasificación mediante kNN** categorizando previamente las métricas (al ser éstas números enteros entre 0 y 10, se interpretará cada valor como una clase).
 
--   **Regresión lineal multivariable** trabajando directamente sobre los valores de las métricas.
+- **Regresión lineal multivariable** trabajando directamente sobre los valores de las métricas.
 
 ```{r}
 source("scripts/regression.R")
@@ -1187,13 +1172,13 @@ De esta manera, emplearemos K-Folds para el entrenamiento y evaluación de los d
 
 También comprobamos que cada métrica presenta al menos un valor en un nivel fraccional:
 
--   **Ansiedad**: 1 registro en 7.5
+- **Ansiedad**: 1 registro en 7.5
 
--   **Depresión**: 2 registros en 3.5
+- **Depresión**: 2 registros en 3.5
 
--   **Insomnio**: 1 registro en 3.5
+- **Insomnio**: 1 registro en 3.5
 
--   **TOC**: 1 registro en 5.5 y 1 registro en 8.5
+- **TOC**: 1 registro en 5.5 y 1 registro en 8.5
 
 Por ende, al no tratarse de cantidades significativas, se agruparán con las del siguiente nivel entero mediante un redondeo.
 
@@ -1224,14 +1209,16 @@ musicmh_regr <- musicmh_regr |> select(!matches("Fav_genreLatin"))
 
 #### Estandarización de los atributos
 
-Como último paso antes de realizar la regresión, estandarizaremos los atributos del dataset (generamos adicionalmente varias versiones del dataset en la que se estandarizan todos los atributos salvo los empleados como variables objetivo de cara a la clasificación):
+Como último paso antes de realizar la regresión, generamos una variante del dataset para el entrenamiento de cada modelo (es decir, una en la que la variable objetivo es "Anxiety", otra en la que es "Depression", etc.) y estandarizamos los valores de las variables predictoras, empleando la opción "zv" para eliminar aquellas con varianza nula:
 
 ```{r}
-musicmh_regr_anxiety <- musicmh_regr|> regression_standardize_except("Anxiety")
-musicmh_regr_depression <- musicmh_regr |> regression_standardize_except("Depression")
-musicmh_regr_insomnia <- musicmh_regr |> regression_standardize_except("Insomnia")
-musicmh_regr_ocd <- musicmh_regr |> regression_standardize_except("OCD")
-musicmh_regr <- musicmh_regr |> regression_standardize()
+musicmh_regr_anxiety <- musicmh_regr |> select(!matches("Depression") & !matches("Insomnia") & !matches("OCD")) |> regression_standardize_except("Anxiety")
+
+musicmh_regr_depression <- musicmh_regr |> select(!matches("Anxiety") & !matches("Insomnia") & !matches("OCD")) |> regression_standardize_except("Depression")
+
+musicmh_regr_ocd <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("Insomnia")) |> regression_standardize_except("OCD")
+
+musicmh_regr_insomnia <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("OCD")) |> regression_standardize_except("Insomnia")
 ```
 
 #### Construcción de modelos de regresión
@@ -1241,26 +1228,40 @@ A continuación, crearemos un modelo de regresión para cada métrica de salud m
 Como se explicó anteriormente, se entrenarán los modelos mediante el procedimiento K-Folds.
 
 ```{r}
-k = 10
+num_folds = 10
 
-lms <- musicmh_regr |> regression_train_models(k)
+lms <- regression_train_models(
+  musicmh_regr_anxiety,
+  musicmh_regr_depression,
+  musicmh_regr_insomnia,
+  musicmh_regr_ocd,
+  num_folds
+)
 ```
 
 #### Construcción de modelos de clasificación (kNN)
 
 A continuación, realizaremos un proceso similar para crear un modelo de clasificación (empleando la técnica kNN) para cada métrica de salud mental.
 De nuevo, se empleará K-Folds para el entrenamiento.
+Adicionalmente, se probarán todos los valores del número de vecinos (k) entre 2 y 40, de cara a determinar cuál funciona mejor en cada caso.
 
 ```{r}
-k = 10
+num_folds = 10
+tune_grid = data.frame(k = seq(2, 40))
 
-knss <- regression_train_knn(
+knns <- regression_train_knn(
   musicmh_regr_anxiety,
   musicmh_regr_depression,
   musicmh_regr_insomnia,
   musicmh_regr_ocd,
-  k
+  num_folds,
+  tune_grid = tune_grid
 )
+
+sprintf("Anxiety model: k = %i", knns[[1]]$bestTune$k)
+sprintf("Depression model: k = %i", knns[[2]]$bestTune$k)
+sprintf("OCD model: k = %i", knns[[3]]$bestTune$k)
+sprintf("Insomnia model: k = %i", knns[[4]]$bestTune$k)
 ```
 
 ### Aprendizaje no supervisado
@@ -1537,8 +1538,7 @@ compare_clusters_with_targets(kmusic_sg$cluster, hmusic_sg_clust, targets_nosup)
 summarise_targets_by_cluster(kmusic_sg$cluster, targets_nosup)
 ```
 
-Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles de cada trastorno y en ambos la mayoría de personas percibe que la música mejora su salud mental, por lo que el ARI sigue siendo prácticamente 0.
-Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oyentes más activos (más jóvenes, más horas de escucha, escuchan con más frecuencia casi todos los géneros, sobre todo Hip hop, Rap, R&B y Lofi, exploran música nueva y escuchan en otros idiomas) del resto.
+Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles de cada trastorno y en ambos la mayoría de personas percibe que la música mejora su salud mental, por lo que el ARI sigue siendo prácticamente 0. Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oyentes más activos (más jóvenes, más horas de escucha, escuchan con más frecuencia casi todos los géneros, sobre todo Hip hop, Rap, R&B y Lofi, exploran música nueva y escuchan en otros idiomas) del resto.
 En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
 Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
 
@@ -1638,8 +1638,7 @@ data.frame(
 
 #### Conclusiones
 
-En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0.
-Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
+En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0. Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
 Al eliminarlo, los datos no presentan una estructura de grupos clara (silhouette en torno a 0,1) y la mejor partición separa a los oyentes más activos del resto.
 Los oyentes más activos perciben con algo más de frecuencia que la música mejora su salud mental, pero la diferencia es pequeña.
 La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los grupos, pero no cambia la partición ni la acerca a los objetivos.
