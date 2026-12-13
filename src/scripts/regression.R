@@ -50,7 +50,9 @@ regression_standardize_except = function(data, except) {
 regression_train_models = function(anxiety_data, depression_data, insomnia_data, ocd_data, num_folds) {
   train_control = trainControl(
     method = "cv",
-    number = num_folds
+    number = num_folds,
+    summaryFunction = defaultSummary,
+    savePredictions = TRUE
   )
   return (
     list(
@@ -65,7 +67,10 @@ regression_train_models = function(anxiety_data, depression_data, insomnia_data,
 regression_train_knn = function(anxiety_data, depression_data, insomnia_data, ocd_data, num_folds, tune_grid) {
   train_control = trainControl(
     method = "cv",
-    number = num_folds
+    number = num_folds,
+    summaryFunction = multiClassSummary,
+    savePredictions = TRUE,
+    classProbs = TRUE
   )
   return (
     list(
@@ -74,5 +79,20 @@ regression_train_knn = function(anxiety_data, depression_data, insomnia_data, oc
       train(Insomnia~., data = insomnia_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
       train(OCD~., data = ocd_data, method = "knn", trControl = train_control, tuneGrid = tune_grid)
     )
+  )
+}
+
+regression_discretize_preds = function(data) {
+  return (
+    data |>
+      mutate(pred = case_when(pred < 0 ~ 0, pred > 10 ~ 10, TRUE ~ round(pred))) |>
+      mutate(pred = make.names(factor(pred))) |>
+      mutate(obs = make.names(factor(obs)))
+  )
+}
+
+regression_calc_accuracy = function(data) {
+  return (
+    as.double((data |> filter(pred == obs) |> count()) / (data |> count()))
   )
 }

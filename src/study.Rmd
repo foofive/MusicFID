@@ -75,13 +75,12 @@ Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques
 
 Además, abordamos un problema de aprendizaje no supervisado:
 
-3\.
-**Agrupación de los encuestados** según su edad y sus hábitos de escucha.
+3\. **Agrupación de los encuestados** según su edad y sus hábitos de escucha.
 Buscamos grupos de personas con características parecidas sin usar los niveles de los trastornos ni el efecto percibido de la música, y después comprobamos si esos grupos se corresponden con ellos.
 Comparamos dos algoritmos:
 
--   **K-Means**: asigna cada persona al centro más cercano de entre `k` centros.
--   **Clustering jerárquico**: une progresivamente a las personas más parecidas hasta formar un árbol que se corta en `k` grupos.
+- **K-Means**: asigna cada persona al centro más cercano de entre `k` centros.
+- **Clustering jerárquico**: une progresivamente a las personas más parecidas hasta formar un árbol que se corta en `k` grupos.
 
 Finalmente, repetimos el análisis tras reducir la dimensionalidad con PCA.
 
@@ -1110,9 +1109,9 @@ Esto se debe probablemente a que, como vimos en OneR, dividen los datos casi igu
 
 Comparamos los modelos de dos formas:
 
--   Con sus resultados en validación cruzada: nos dicen cómo se comporta cada modelo en las 30 particiones distintas del conjunto de entrenamiento.
+- Con sus resultados en validación cruzada: nos dicen cómo se comporta cada modelo en las 30 particiones distintas del conjunto de entrenamiento.
 
--   Con sus resultados en el conjunto de test: datos que ningún modelo ha visto, ya que no se han usado ni para entrenar ni para elegir parámetros.
+- Con sus resultados en el conjunto de test: datos que ningún modelo ha visto, ya que no se han usado ni para entrenar ni para elegir parámetros.
 
 ##### Validación cruzada
 
@@ -1252,7 +1251,8 @@ musicmh_regr <- musicmh_regr |> select(!matches("Fav_genreLatin"))
 
 #### Estandarización de los atributos
 
-Como último paso antes de realizar la regresión, generamos una variante del dataset para el entrenamiento de cada modelo (es decir, una en la que la variable objetivo es "Anxiety", otra en la que es "Depression", etc.) y estandarizamos los valores de las variables predictoras, empleando la opción "zv" para eliminar aquellas con varianza nula:
+Como último paso antes de realizar la regresión, generamos una variante del dataset para el entrenamiento de cada modelo (es decir, una en la que la variable objetivo es "Anxiety", otra en la que es "Depression", etc.) y estandarizamos los valores de las variables predictoras, empleando la opción "zv" para eliminar aquellas con varianza nula.
+Finalmente, generamos una variante de cada dataset en la que la variable objetivo es convertida a un factor, para su uso en clasificación:
 
 ```{r}
 musicmh_regr_anxiety <- musicmh_regr |> select(!matches("Depression") & !matches("Insomnia") & !matches("OCD")) |> regression_standardize_except("Anxiety")
@@ -1262,6 +1262,11 @@ musicmh_regr_depression <- musicmh_regr |> select(!matches("Anxiety") & !matches
 musicmh_regr_ocd <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("Insomnia")) |> regression_standardize_except("OCD")
 
 musicmh_regr_insomnia <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("OCD")) |> regression_standardize_except("Insomnia")
+
+musicmh_knn_anxiety <- musicmh_regr_anxiety |> mutate(Anxiety = make.names(factor(Anxiety)))
+musicmh_knn_depression <- musicmh_regr_depression |> mutate(Depression = make.names(factor(Depression)))
+musicmh_knn_ocd <- musicmh_regr_ocd |> mutate(OCD = make.names(factor(OCD)))
+musicmh_knn_insomnia <- musicmh_regr_insomnia |> mutate(Insomnia = make.names(factor(Insomnia)))
 ```
 
 #### Construcción de modelos de regresión
@@ -1271,6 +1276,7 @@ A continuación, crearemos un modelo de regresión para cada métrica de salud m
 Como se explicó anteriormente, se entrenarán los modelos mediante el procedimiento K-Folds.
 
 ```{r}
+set.seed(42)
 num_folds = 10
 
 lms <- regression_train_models(
@@ -1280,6 +1286,10 @@ lms <- regression_train_models(
   musicmh_regr_ocd,
   num_folds
 )
+lm_anxiety <- lms[[1]]
+lm_depression <- lms[[2]]
+lm_ocd <- lms[[3]]
+lm_insomnia <- lms[[4]]
 ```
 
 #### Construcción de modelos de clasificación (kNN)
@@ -1289,23 +1299,88 @@ De nuevo, se empleará K-Folds para el entrenamiento.
 Adicionalmente, se probarán todos los valores del número de vecinos (k) entre 2 y 40, de cara a determinar cuál funciona mejor en cada caso.
 
 ```{r}
+set.seed(42)
 num_folds = 10
 tune_grid = data.frame(k = seq(2, 40))
 
 knns <- regression_train_knn(
-  musicmh_regr_anxiety,
-  musicmh_regr_depression,
-  musicmh_regr_insomnia,
-  musicmh_regr_ocd,
+  musicmh_knn_anxiety,
+  musicmh_knn_depression,
+  musicmh_knn_insomnia,
+  musicmh_knn_ocd,
   num_folds,
   tune_grid = tune_grid
 )
-
-sprintf("Anxiety model: k = %i", knns[[1]]$bestTune$k)
-sprintf("Depression model: k = %i", knns[[2]]$bestTune$k)
-sprintf("OCD model: k = %i", knns[[3]]$bestTune$k)
-sprintf("Insomnia model: k = %i", knns[[4]]$bestTune$k)
+knn_anxiety <- knns[[1]]
+knn_depression <- knns[[2]]
+knn_ocd <- knns[[3]]
+knn_insomnia <- knns[[4]]
 ```
+
+A continuación, representamos gráficamente los distintos valores de la métrica de precisión en función del valor de k para comprobar su evolución:
+
+```{r}
+sprintf("Anxiety model: best k = %i", knn_anxiety$bestTune$k)
+sprintf("Depression model: best k = %i", knn_depression$bestTune$k)
+sprintf("OCD model: best k = %i", knn_ocd$bestTune$k)
+sprintf("Insomnia model: best k = %i", knn_insomnia$bestTune$k)
+
+knn_anxiety |> ggplot()
+knn_depression |> ggplot()
+knn_ocd |> ggplot()
+knn_insomnia |> ggplot()
+```
+
+#### Estudio comparativo
+
+En primer lugar, mostramos los resultados obtenidos por los modelos de regresión:
+
+```{r}
+as.data.frame(lm_anxiety$results)
+as.data.frame(lm_depression$results)
+as.data.frame(lm_ocd$results)
+as.data.frame(lm_insomnia$results)
+```
+
+Realizamos el mismo proceso para los de los modelos basados en kNN:
+
+```{r}
+as.data.frame(knn_anxiety$results |> filter(k == knn_anxiety$bestTune$k))
+as.data.frame(knn_depression$results |> filter(k == knn_depression$bestTune$k))
+as.data.frame(knn_ocd$results |> filter(k == knn_ocd$bestTune$k))
+as.data.frame(knn_insomnia$results |> filter(k == knn_insomnia$bestTune$k))
+```
+
+Para poder realizar un análisis comparativo, discretizamos las predicciones realizadas por los modelos de regresión mediante un redondeo, de tal manera que podamos medir el rendimiento de ambos tipos de modelos mediante las mismas métricas.
+
+```{r}
+knn_preds_anxiety <- knn_anxiety$pred
+lm_preds_anxiety <- lm_anxiety$pred |> regression_discretize_preds()
+
+knn_preds_depression <- knn_depression$pred
+lm_preds_depression <- lm_depression$pred |> regression_discretize_preds()
+
+knn_preds_ocd <- knn_ocd$pred
+lm_preds_ocd <- lm_ocd$pred |> regression_discretize_preds()
+
+knn_preds_insomnia <- knn_insomnia$pred
+lm_preds_insomnia <- lm_insomnia$pred |> regression_discretize_preds()
+```
+
+De esta manera, podemos calcular la métrica *Accuracy* para todos los modelos:
+
+```{r}
+accuracy <- data.frame(
+  models = c("Regression", "kNN"),
+  anxiety = c(regression_calc_accuracy(lm_preds_anxiety), regression_calc_accuracy(knn_preds_anxiety)),
+  depression = c(regression_calc_accuracy(lm_preds_depression), regression_calc_accuracy(knn_preds_depression)),
+  ocd = c(regression_calc_accuracy(lm_preds_ocd), regression_calc_accuracy(knn_preds_ocd)),
+  insomnia = c(regression_calc_accuracy(lm_preds_insomnia), regression_calc_accuracy(knn_preds_insomnia))
+)
+accuracy
+```
+
+Podemos constatar así que, en general, los modelos basados en kNN obtienen mejores valores de la métrica en comparación con los regresores lineales.
 
 ## Aprendizaje no supervisado
 
