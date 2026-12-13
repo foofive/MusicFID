@@ -391,6 +391,7 @@ Las variables objetivo (los cuatro trastornos y `Music.effects`) no se usan como
 Así, no introducimos una relación de dependencia artificial entre los valores imputados y los que queremos predecir.
 
 ```{r}
+set.seed(42)
 musicmh = impute_all_na(musicmh)
 ```
 
@@ -956,7 +957,7 @@ print(round(head(model_oner$finalModel$errors, 10), 3))
 ```
 
 La regla elegida usa `While.working`: si la persona escucha música mientras trabaja, predice "Improve" y, si no, "Not.improve".
-`Instrumentalist` y `Exploratory` empatan con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
+`Exploratory` empata con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
 
 Los diez mejores atributos tienen errores muy parecidos (entre 0,42 y 0,44), apenas por debajo del 0,5 de una regla al azar.
 Esto nos indica que ningún atributo por separado sicrimina bien entre las dos clases.
