@@ -73,7 +73,17 @@ Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques
 - **Clasificación**: cada valor entero de la escala es una clase, el modelo predice la clase.
 - **Regresión lineal multivariable**: el modelo estima un valor numérico continuo, que se compara con el valor real.
 
-Además, abordamos X problemas de aprendizaje no supervisado: [TODO: añadir problemas de aprendizaje no supervisado]
+Además, abordamos un problema de aprendizaje no supervisado:
+
+3\.
+**Agrupación de los encuestados** según su edad y sus hábitos de escucha.
+Buscamos grupos de personas con características parecidas sin usar los niveles de los trastornos ni el efecto percibido de la música, y después comprobamos si esos grupos se corresponden con ellos.
+Comparamos dos algoritmos:
+
+-   **K-Means**: asigna cada persona al centro más cercano de entre `k` centros.
+-   **Clustering jerárquico**: une progresivamente a las personas más parecidas hasta formar un árbol que se corta en `k` grupos.
+
+Finalmente, repetimos el análisis tras reducir la dimensionalidad con PCA.
 
 ## Limitaciones de los datos
 
@@ -385,6 +395,7 @@ Las variables objetivo (los cuatro trastornos y `Music.effects`) no se usan como
 Así, no introducimos una relación de dependencia artificial entre los valores imputados y los que queremos predecir.
 
 ```{r}
+set.seed(42)
 musicmh = impute_all_na(musicmh)
 ```
 
@@ -942,7 +953,7 @@ print(round(head(model_oner$finalModel$errors, 10), 3))
 ```
 
 La regla elegida usa `While.working`: si la persona escucha música mientras trabaja, predice "Improve" y, si no, "Not.improve".
-`Instrumentalist` y `Exploratory` empatan con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
+`Exploratory` empata con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
 
 Los diez mejores atributos tienen errores muy parecidos (entre 0,42 y 0,44), apenas por debajo del 0,5 de una regla al azar.
 Esto nos indica que ningún atributo por separado sicrimina bien entre las dos clases.
@@ -1097,7 +1108,17 @@ Esto se debe probablemente a que, como vimos en OneR, dividen los datos casi igu
 
 #### Comparación de los modelos
 
+Comparamos los modelos de dos formas:
+
+-   Con sus resultados en validación cruzada: nos dicen cómo se comporta cada modelo en las 30 particiones distintas del conjunto de entrenamiento.
+
+-   Con sus resultados en el conjunto de test: datos que ningún modelo ha visto, ya que no se han usado ni para entrenar ni para elegir parámetros.
+
 ##### Validación cruzada
+
+Todos los modelos se han evaluado con las mismas 30 particiones, de modo que las diferencias no se deben a cómo se dividen los datos.
+Con la función `resamples` reunimos los resultados de cada modelo en cada partición y mostramos un resumen de su distribución para cada métrica.
+En el caso de kNN y de los árboles, usamos los modelos con el valor de k o `cp` elegido en las secciones anteriores.
 
 ```{r}
 music_models = list(ZeroR = model_zeror, OneR = model_oner, kNN = model_knn,
@@ -1107,40 +1128,62 @@ music_resamples = resamples(music_models)
 summary(music_resamples, metric = c("BalancedAccuracy", "Kappa", "Sens", "Spec", "F1"))
 ```
 
+Para verlo de forma más clara, representamos las distribuciones con diagramas de caja y bigotes para los valores de balanced accuracy, kappa y F1.
+Cada caja resume los 30 valores de un modelo.
+Cuanto más a la derecha esté una caja, mejor es el modelo en esa métrica y, cuanto más estrecha, más estable es su resultado entre particiones.
+
 ```{r}
 bwplot(music_resamples, metric = c("BalancedAccuracy", "Kappa", "F1"))
 ```
 
+Podemos ver que kNN es el modelo con mejor balanced accuracy y kappa en validación cruzada, tanto en media como en mediana.
+Además, es el único cuyo primer cuartil de balanced accuracy queda por encima de 0,5, es decir, supera a ZeroR en al menos 3 de cada 4 particiones.
+OneR y los dos árboles quedan muy cerca entre sí, y Naive Bayes queda por detrás, solo por encima de ZeroR.
+Aun así, como vemos en el gráfico, las cajas de todos los modelos se solapan bastante y todos salvo ZeroR tienen alguna partición por debajo de 0,5.
+
+A pesar de ser el modelo con peor balanced accuracy después de ZeroR, Naive Bayes obtiene un F1 más alto que OneR y los árboles.
+Esto se debe a que clasifica casi todo como "Not.improve", lo que eleva su sensibilidad (0,882) y con ella el F1, que solo tiene en cuenta la clase positiva.
+
 ##### Conjunto de test
 
-Por último, evaluamos cada modelo final sobre el conjunto de test, que no se ha usado en ningún momento del entrenamiento:
+Por último, evaluamos cada modelo final sobre el conjunto de test.
+Cada modelo se ha entrenado con todo el conjunto de entrenamiento, aplicando up-sampling salvo en ZeroR, y, en el caso de kNN y los árboles, con el valor de k o de `cp` elegido en la validación cruzada.
+
+A diferencia de los datos con los que se han entrenado los modelos, el conjunto de test mantiene la proporción original de clases, por lo que sus resultados se acercan más a cómo se comportarían los modelos con datos nuevos.
+Calculamos las mismas métricas que en la validación cruzada y ordenamos los modelos por su balanced accuracy.
 
 ```{r}
 music_test_results = evaluate_on_test(music_models, x_test, y_test)
 music_test_results %>% arrange(desc(BalancedAccuracy))
 ```
 
+En el conjunto de test, el orden de los modelos cambia casi por completo.
+OneR es el mejor, con una balanced accuracy de 0,656 y un kappa de 0,336, y es el único que supera claramente a ZeroR.
+Naive Bayes (0,506) y el árbol de Gini (0,499) se quedan prácticamente en 0,5, y el árbol de entropía (0,458) y kNN (0,424) quedan por debajo y con kappa negativo, es decir, peor que una clasificación al azar.
+Así, kNN, que era el mejor en validación cruzada, es el peor en test.
+
+Como vimos, el conjunto de test solo tiene 37 ejemplos de "Not.improve", así que cada acierto o fallo en esa clase cambia la sensibilidad bastante.
+El 0,656 de OneR está cerca de su mejor partición en validación cruzada (0,667), pero el 0,424 de kNN queda incluso por debajo de su peor partición (0,439), así que su caída en test es mayor de lo que cabría esperar solo por la variabilidad que vimos en validación cruzada.
+En conjunto, ningún modelo supera de forma consistente a los modelos base en las dos evaluaciones.
+
 #### Conclusiones
 
-Predecir si una persona percibe que la música mejora su salud mental a partir de sus hábitos de escucha y de sus niveles de trastorno resulta un problema difícil.
-Ninguno de los modelos consigue separar con claridad las dos clases.
-OneR apenas supera a ZeroR, lo que indica que ningún atributo por sí solo aporta información suficiente, y los modelos que combinan varios atributos solo consiguen una mejora moderada.
+Con los atributos de este dataset no hemos conseguido predecir de forma fiable si una persona percibe que la música mejora su salud mental.
+Aunque kNN es el mejor modelo en validación cruzada (0,592 de balanced accuracy), es el peor en test (0,424).
+Por otro lado, OneR, con una sola regla, es el mejor en test (0,656).
+Que el orden de los modelos cambie tanto entre las dos evaluaciones indica que la relación entre los atributos y el efecto percibido de la música es débil, ya que con tan poca información pequeños cambios en los ejemplos cambian mucho qué modelo funciona mejor.
 
-ZeroR, al predecir siempre "Improve", obtiene una balanced accuracy de 0,5 y un Kappa de 0, y nos sirve como referencia.
-Esto confirma que la accuracy por sí sola sería engañosa: este modelo acierta en torno al 75% de los casos sin haber aprendido nada.
+Los modelos también se diferencian en qué clase favorecen.
+En validación cruzada, Naive Bayes clasifica casi todo como "Not.improve" (sensibilidad de 0,882 y especificidad de 0,149), los árboles aciertan más con "Improve" (especificidad de 0,646 y 0,607) y kNN es el único con sensibilidad y especificidad por encima de 0,5 a la vez (0,657 y 0,526).
 
-Naive Bayes es el modelo que peor se adapta a los datos, porque sus hipótesis (independencia entre atributos y distribución normal de las variables numéricas) no se cumplen.
-Las frecuencias de escucha de géneros parecidos están relacionadas entre sí y muchas variables son ordinales o binarias.
+Del estudio de OneR, podemos concluir que los atributos por separado tampoco discriminan bien entre las dos clases, ya que todos tienen una tasa de error cercana a la de una regla al azar.
+Aun así, el atributo `While.working` se repite, ya que es la regla que elige OneR y la primera división del árbol de entropía.
+Además, en ambos modelos quienes escuchan música mientras trabajan perciben con más frecuencia que les mejora.
 
-Hay que tener en cuenta que el conjunto de test es pequeño (alrededor de 145 ejemplos, de los cuales solo unos 37 son de la clase "Not.improve").
-Por eso, unos pocos aciertos o fallos en esa clase cambian bastante las métricas, y las diferencias pequeñas entre modelos en test no deben tomarse como concluyentes.
-
-El up-sampling del conjunto de entrenamiento obliga a los modelos a prestar atención a la clase minoritaria.
-Sin él, la mayoría tendería a predecir siempre "Improve", como hace ZeroR.
-
-Por último, estos resultados están condicionados por las limitaciones de los datos que comentamos al principio.
+Los resultados que hemos obtenido están condicionados por las limitaciones de los datos que comentamos al principio.
 La muestra es joven y procede sobre todo de redes sociales, y tanto el efecto percibido de la música como los niveles de los trastornos son autoinformados.
-Además, la mayoría de los encuestados percibe que la música les ayuda, así que la clase "Not.improve" tiene pocos ejemplos para aprender de ella.
+Además, solo una de cada cuatro personas no percibe una mejora, por lo que hay pocos ejemplos de "Not.improve" de los que aprender.
+Para mejorar los resultados, sería necesario contar con más respuestas de personas que no perciben una mejora, y convendría probar a seleccionar atributos, ya que muchos aportan muy poca información y en modelos como kNN pueden empeorar el resultado.
 
 ### Estudio comparativo entre regresión y clasificación
 
@@ -1264,7 +1307,7 @@ sprintf("OCD model: k = %i", knns[[3]]$bestTune$k)
 sprintf("Insomnia model: k = %i", knns[[4]]$bestTune$k)
 ```
 
-### Aprendizaje no supervisado
+## Aprendizaje no supervisado
 
 El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar las variables objetivo `Anxiety`, `Depression`, `Insomnia`, `OCD` y `Music.effects` para construir los grupos y mantener el entrenamiento no supervisado.
 Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enfermedades.
@@ -1291,7 +1334,7 @@ musicmh_nosup = standardise_data(musicmh_nosup)
 dim(musicmh_nosup)
 ```
 
-#### K-Means
+### K-Means
 
 K-Means es un algoritmo de aprendizaje no supervisado que fija un número `k` de centros y asigna cada observación al centro más cercano según una medida de distancia.
 Después recalcula iterativamente los centros hasta que las asignaciones convergen.
@@ -1317,7 +1360,7 @@ El SSE no presenta un codo marcado, pero el coeficiente de silhouette crece hast
 Seleccionamos `k = 16`, que coincide además con el valor que obtendremos en el clustering jerárquico.
 En cualquier caso, un silhouette máximo de aproximadamente 0,2 indica una estructura de grupos débil, con bastante solapamiento entre clusters.
 
-#### Clustering jerárquico
+### Clustering jerárquico
 
 El clustering jerárquico construye una estructura de agrupación representada mediante un dendrograma, en la que las observaciones más similares se unen antes que las más distintas.
 Utilizamos la distancia euclídea sobre los datos procesados y el método de enlace `ward.D2`, que tiende a formar grupos compactos minimizando la varianza interna.
@@ -1356,7 +1399,7 @@ plot(hmusic,
 rect.hclust(hmusic, k = k_h)
 ```
 
-#### Representación con t-SNE
+### Representación con t-SNE
 
 El dataset procesado tiene 40 variables, por lo que resulta difícil representar directamente sus relaciones.
 Hemos aplicado t-SNE para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
@@ -1368,7 +1411,7 @@ tsne2D = Rtsne(musicmh_nosup, dims = 2)
 tsne3D = Rtsne(musicmh_nosup, dims = 3)
 ```
 
-##### K-means
+#### K-means
 
 Representamos los clusteres resultantes tras aplicar K-means.
 
@@ -1398,7 +1441,7 @@ km_tsne_df3D = data.frame(
 plot_tsne_3d(km_tsne_df3D, "Visualización grupos K-means")
 ```
 
-##### Clustering jerarquico
+#### Clustering jerárquico
 
 Representamos los clusteres resultantes para el algoritmo jerárquico hclust.
 
@@ -1475,7 +1518,7 @@ Mientras los clusters forman regiones bien definidas en la proyección, los valo
 El ARI frente a todos los objetivos es prácticamente 0, por lo que los grupos no se corresponden con ellos.
 Los contrastes solo detectan diferencias en la depresión (p-valor en torno a 0,02-0,03), lo cual es coherente con que los clusters sean los géneros favoritos: en la exploración ya vimos que el nivel medio de depresión varía ligeramente según el género favorito, siendo mayor en Lofi, Hip hop o Rock y menor en R&B o Rap.
 
-#### Clustering sin el género favorito
+### Clustering sin el género favorito
 
 Para evitar que el género favorito domine la agrupación repetimos el proceso eliminando sus 16 columnas.
 No perdemos la información sobre los gustos musicales, ya que las 16 columnas `Frequency` recogen con qué frecuencia escucha cada persona cada género.
@@ -1542,7 +1585,7 @@ Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles d
 En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
 Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
 
-#### Reducción de dimensionalidad mediante PCA
+### Reducción de dimensionalidad mediante PCA
 
 Aplicamos el análisis de componentes principales para reducir el número de variables manteniendo al menos el 80 % de la variabilidad original.
 PCA crea combinaciones lineales no correlacionadas de las variables originales y permite conservar la mayor parte de la información con menos componentes.
@@ -1621,7 +1664,7 @@ El jerárquico coincide algo menos con K-means que antes (ARI en torno a 0,4).
 Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
 Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
 
-#### Resumen
+### Resumen
 
 ```{r}
 data.frame(
@@ -1636,7 +1679,7 @@ data.frame(
   mutate(across(where(is.double), ~ round(.x, 3)))
 ```
 
-#### Conclusiones
+### Conclusiones
 
 En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0. Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
 Al eliminarlo, los datos no presentan una estructura de grupos clara (silhouette en torno a 0,1) y la mejor partición separa a los oyentes más activos del resto.
