@@ -1431,7 +1431,7 @@ Vale 1 cuando las dos particiones son idénticas y en torno a 0 cuando coinciden
 Lo usamos tanto para comparar K-means con el jerárquico como para comparar cada uno con las etiquetas reales.
 
 Como el ARI es muy exigente cuando el objetivo tiene 11 niveles (0-10) y los clusters no tienen por qué corresponderse con ellos uno a uno, lo completamos con un contraste que comprueba si la distribución de cada objetivo cambia entre clusters: Kruskal-Wallis para los niveles de los trastornos y chi-cuadrado para `Music.effects`.
-Un p-valor bajo (< 0,05) indicaría que algún cluster tiene niveles distintos del resto, aunque el ARI sea bajo.
+Un p-valor bajo (\< 0,05) indicaría que algún cluster tiene niveles distintos del resto, aunque el ARI sea bajo.
 
 #### K-means frente a jerárquico
 
