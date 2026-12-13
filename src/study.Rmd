@@ -27,12 +27,13 @@ knitr::opts_chunk$set(echo = TRUE)
 # install.packages("plotly")
 # install.packages("Rtsne")
 # install.packages("cluster")
+# install.packages("rpart.plot")
 
 library(tidyverse)
 library(caret)
 library(ggplot2)
 library(corrplot)
-library(dbplyr)
+library(dplyr)
 library(gapminder)
 library(plotly)
 library(Rtsne)
@@ -1032,39 +1033,81 @@ Además, las frecuencias de escucha de géneros parecidos no son independientes 
 
 #### Árboles de decisión
 
-Entrenamos dos árboles con `rpart`, que cambian en el criterio usado para elegir cada división.
-En ambos casos ajustamos el parámetro de complejidad `cp`, que controla la poda.
+Entrenamos dos árboles de decisión con `rpart` con distintos criterios para elegir cada división.
+
+-   `model_gini`: usa el criterio por defecto, el índice de Gini.
+
+-   `model_entropy`: usa la entropía o ganancia de información como criterio.
+
+En ambos casos, ajustamos el parámetro de complejidad `cp`, encargado de controlar la poda de los árboles resultantes, de forma que una división solo se mantiene si mejora el ajuste en al menos la proporción indicada por `cp`.
 
 ```{r}
 cp_grid = data.frame(cp = c(0, 0.0025, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.075, 0.1))
 
 set.seed(42)
-model_cart = train(x_train, y_train, method = "rpart",
+model_gini = train(x_train, y_train, method = "rpart",
                    tuneGrid = cp_grid,
                    trControl = ctrl_up, metric = "BalancedAccuracy")
 
 set.seed(42)
-model_id3 = train(x_train, y_train, method = "rpart",
-                  parms = list(split = "information"),
-                  tuneGrid = cp_grid,
-                  trControl = ctrl_up, metric = "BalancedAccuracy")
+model_entropy = train(x_train, y_train, method = "rpart",
+                      parms = list(split = "information"),
+                      tuneGrid = cp_grid,
+                      trControl = ctrl_up, metric = "BalancedAccuracy")
 
-model_cart$bestTune
-model_id3$bestTune
+plot(model_gini, main = "Gini")
+plot(model_entropy, main = "Entropía")
 ```
 
-Representamos el árbol obtenido con el criterio de entropía:
+Podemos observar en las gráficas que la balanced accuracy varía poco con los cambios en `cp` para ambos casos.
+Todos los valores representados se encuentran entre 0,51 y 0,54.
+El árbol de Gini alcanza su máximo con un `cp` de 0,01, y el de entropía tiene dos picos prácticamente iguales, en 0,01 y 0,02, y se queda con 0,02.
+
+Vemos las métricas de ambos árboles:
 
 ```{r}
-rpart.plot::rpart.plot(model_id3$finalModel, type = 2, extra = 104,
+best_metrics = function(model) {
+  model$results %>%
+    filter(cp == model$bestTune$cp) %>%
+    select(cp, Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1,
+           SensSD, SpecSD, BalancedAccuracySD) %>%
+    round(3)
+}
+
+rbind(Gini = best_metrics(model_gini), "Entropía" = best_metrics(model_entropy))
+```
+
+Los dos árboles obtienen la misma balanced accuracy (0,538), algo por encima de OneR (0,526) y claramente por debajo de kNN (0,592).
+A diferencia de kNN y Naive Bayes, su especificidad (0,646 y 0,607) es mayor que su sensibilidad (0,429 y 0,470), es decir, aciertan más con las personas a las que la música les mejora que con las demás.
+Su kappa (0,064 y 0,065) también es bajo, lo que indica que apenas mejoran a una clasificación al azar.
+
+Las diferencias que observamos entre los valores de balanced accuracy para los distintos `cp` en ambos árboles son menores que la desviación típica entre particiones que obtenemos de la tabla superior, por lo que la elección de `cp` apenas influye en el resultado.
+
+Ambos criterios obtienen resultados muy similares, por lo que solo representamos el árbol de entropía.
+La función `train` de la primera celda de la sección ya reentrena el modelo con `cp` = 0,02 sobre todo el conjunto de entrenamiento.
+Además, hemos aplicado up-sampling, por lo que en la raíz las dos clases aparecen al 50 %.
+En cada nodo se muestra la clase predicha, la proporción de cada clase y el porcentaje de ejemplos que llegan a él.
+
+```{r}
+rpart.plot::rpart.plot(model_entropy$finalModel, type = 2, extra = 104,
                        box.palette = "BuOr", tweak = 1.1)
 ```
 
-Y la importancia de las variables según el árbol:
+Podemos observar que la primera división usa `While.working`, el mismo atributo que eligió OneR.
+Entre quienes no escuchan música mientras trabajan predomina "Not.improve" (66 %), salvo un grupo con insomnio entre 3,3 y 9,5.
+Por otro lado, para las personas que sí escuchan música mientras trabajan, el árbol discrimina usando la frecuencia de escucha de Lofi, los niveles de insomnio y ansiedad, BPM y las horas de escucha.
+Algunas hojas reúnen muy pocos ejemplos (1–3 %), por lo que sus proporciones tan altas (por ejemplo, 1,00 o 0,95) no son fiables.
+En las hojas de "Not.improve", además, parte de esos ejemplos pueden ser copias de una misma persona generadas por el up-sampling.
+
+Por último, mostramos la importancia de las variables según el árbol:
 
 ```{r}
-plot(varImp(model_id3), top = 15)
+plot(varImp(model_entropy), top = 15)
 ```
+
+Al calcular la importancia de cada variable no solo se tienen en cuenta las divisiones que aparecen en el árbol final, sino también las divisiones alternativas que considera y evalúa `rpart` en cada nodo.
+Por eso tanto `Instrumentalist` como `Exploratory` aparecen entre las variables más importantes, aunque no estén representadas en el árbol.
+Esto se debe probablemente a que, como vimos en OneR, dividen los datos casi igual de bien que `While.working`.
 
 #### Comparación de los modelos
 
@@ -1072,7 +1115,7 @@ plot(varImp(model_id3), top = 15)
 
 ```{r}
 music_models = list(ZeroR = model_zeror, OneR = model_oner, kNN = model_knn,
-                    NaiveBayes = model_nb, CART = model_cart, ID3 = model_id3)
+                    NaiveBayes = model_nb, Gini = model_gini, "Entropía" = model_entropy)
 
 music_resamples = resamples(music_models)
 summary(music_resamples, metric = c("BalancedAccuracy", "Kappa", "Sens", "Spec", "F1"))
