@@ -75,7 +75,17 @@ Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques
 -   **Clasificación**: cada valor entero de la escala es una clase, el modelo predice la clase.
 -   **Regresión lineal multivariable**: el modelo estima un valor numérico continuo, que se compara con el valor real.
 
-Además, abordamos X problemas de aprendizaje no supervisado: [TODO: añadir problemas de aprendizaje no supervisado]
+Además, abordamos un problema de aprendizaje no supervisado:
+
+3\.
+**Agrupación de los encuestados** según su edad y sus hábitos de escucha.
+Buscamos grupos de personas con características parecidas sin usar los niveles de los trastornos ni el efecto percibido de la música, y después comprobamos si esos grupos se corresponden con ellos.
+Comparamos dos algoritmos:
+
+-   **K-Means**: asigna cada persona al centro más cercano de entre `k` centros.
+-   **Clustering jerárquico**: une progresivamente a las personas más parecidas hasta formar un árbol que se corta en `k` grupos.
+
+Finalmente, repetimos el análisis tras reducir la dimensionalidad con PCA.
 
 ## Limitaciones de los datos
 
