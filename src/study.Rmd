@@ -1296,7 +1296,7 @@ knss <- regression_train_knn(
 )
 ```
 
-### Aprendizaje no supervisado
+## Aprendizaje no supervisado
 
 El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar las variables objetivo `Anxiety`, `Depression`, `Insomnia`, `OCD` y `Music.effects` para construir los grupos y mantener el entrenamiento no supervisado.
 Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enfermedades.
@@ -1323,7 +1323,7 @@ musicmh_nosup = standardise_data(musicmh_nosup)
 dim(musicmh_nosup)
 ```
 
-#### K-Means
+### K-Means
 
 K-Means es un algoritmo de aprendizaje no supervisado que fija un número `k` de centros y asigna cada observación al centro más cercano según una medida de distancia.
 Después recalcula iterativamente los centros hasta que las asignaciones convergen.
@@ -1349,7 +1349,7 @@ El SSE no presenta un codo marcado, pero el coeficiente de silhouette crece hast
 Seleccionamos `k = 16`, que coincide además con el valor que obtendremos en el clustering jerárquico.
 En cualquier caso, un silhouette máximo de aproximadamente 0,2 indica una estructura de grupos débil, con bastante solapamiento entre clusters.
 
-#### Clustering jerárquico
+### Clustering jerárquico
 
 El clustering jerárquico construye una estructura de agrupación representada mediante un dendrograma, en la que las observaciones más similares se unen antes que las más distintas.
 Utilizamos la distancia euclídea sobre los datos procesados y el método de enlace `ward.D2`, que tiende a formar grupos compactos minimizando la varianza interna.
@@ -1388,7 +1388,7 @@ plot(hmusic,
 rect.hclust(hmusic, k = k_h)
 ```
 
-#### Representación con t-SNE
+### Representación con t-SNE
 
 El dataset procesado tiene 40 variables, por lo que resulta difícil representar directamente sus relaciones.
 Hemos aplicado t-SNE para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
@@ -1400,7 +1400,7 @@ tsne2D = Rtsne(musicmh_nosup, dims = 2)
 tsne3D = Rtsne(musicmh_nosup, dims = 3)
 ```
 
-##### K-means
+#### K-means
 
 Representamos los clusteres resultantes tras aplicar K-means.
 
@@ -1430,7 +1430,7 @@ km_tsne_df3D = data.frame(
 plot_tsne_3d(km_tsne_df3D, "Visualización grupos K-means")
 ```
 
-##### Clustering jerarquico
+#### Clustering jerárquico
 
 Representamos los clusteres resultantes para el algoritmo jerárquico hclust.
 
@@ -1507,7 +1507,7 @@ Mientras los clusters forman regiones bien definidas en la proyección, los valo
 El ARI frente a todos los objetivos es prácticamente 0, por lo que los grupos no se corresponden con ellos.
 Los contrastes solo detectan diferencias en la depresión (p-valor en torno a 0,02-0,03), lo cual es coherente con que los clusters sean los géneros favoritos: en la exploración ya vimos que el nivel medio de depresión varía ligeramente según el género favorito, siendo mayor en Lofi, Hip hop o Rock y menor en R&B o Rap.
 
-#### Clustering sin el género favorito
+### Clustering sin el género favorito
 
 Para evitar que el género favorito domine la agrupación repetimos el proceso eliminando sus 16 columnas.
 No perdemos la información sobre los gustos musicales, ya que las 16 columnas `Frequency` recogen con qué frecuencia escucha cada persona cada género.
@@ -1575,7 +1575,7 @@ Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oye
 En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
 Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
 
-#### Reducción de dimensionalidad mediante PCA
+### Reducción de dimensionalidad mediante PCA
 
 Aplicamos el análisis de componentes principales para reducir el número de variables manteniendo al menos el 80 % de la variabilidad original.
 PCA crea combinaciones lineales no correlacionadas de las variables originales y permite conservar la mayor parte de la información con menos componentes.
@@ -1654,7 +1654,7 @@ El jerárquico coincide algo menos con K-means que antes (ARI en torno a 0,4).
 Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
 Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
 
-#### Resumen
+### Resumen
 
 ```{r}
 data.frame(
@@ -1669,7 +1669,7 @@ data.frame(
   mutate(across(where(is.double), ~ round(.x, 3)))
 ```
 
-#### Conclusiones
+### Conclusiones
 
 En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0.
 Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
