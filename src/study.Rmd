@@ -12,6 +12,8 @@ editor_options:
 # Music and Mental Health Survey Results.
 
 ## FID Project. 2026/2027
+**TODO (título):** cambiar el título por uno explicativo, de dos líneas como máximo, sin abreviaturas y que transmita el resultado principal (también el `title` del YAML).
+
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
@@ -53,6 +55,14 @@ Trabajo realizado por el *Equipo 4*, compuesto por:
 
 - Guillermo Ciria González
 
+## Resumen
+
+**TODO:** un párrafo de 300 palabras como máximo, para no expertos y sin citas, tablas ni figuras: contexto del problema, qué hemos hecho y qué hemos encontrado.
+
+## Introducción
+
+**TODO:** antecedentes y motivación del estudio (relación entre música y salud mental, musicoterapia, por qué interesa esta encuesta). La introducción completa (con objetivos, limitaciones y pipeline) no debe superar las 1000 palabras.
+
 ## Objetivos del estudio
 
 Este trabajo analiza la relación entre los hábitos de escucha de música y la salud mental autoinformada a partir de la encuesta "Music & Mental Health Survey Results" de Kaggle.
@@ -92,6 +102,10 @@ Además, todos los datos son autoinformados, lo cual es especialmente relevante 
 Esto puede introducir sesgos y errores de medición, ya que los encuestados pueden no tener una evaluación precisa de su propia salud mental.
 
 Por lo tanto, las conclusiones de este trabajo deben interpretarse con cuidado y no generalizarse a la población general.
+
+## Pipeline de análisis
+
+**TODO:** párrafo final de la introducción que resuma el pipeline aplicado: preprocesamiento, exploración y visualización, clasificación del efecto percibido, comparación entre regresión y clasificación de los niveles de los trastornos, y clustering con y sin PCA.
 
 ## Dataset
 
@@ -193,7 +207,7 @@ Las 7 variables restantes son numéricas:
 
 Tendremos que convertir las variables de texto que queremos usar a sus tipos adecuados durante el preprocesamiento.
 Además, es interesante que aunque la descripción las presenta como una escala de 0 a 10, algunas respuestas tienen valores decimales, por lo que no son enteros, sino numéricas.
-Esto también se tendrá en cuenta durante el estudio.
+Estos casos se tratan en el segundo problema supervisado (ver [Estudio de los valores de las métricas](#valores-metricas)).
 
 Visualizamos un resumen de los datos para ver los rangos de las variables numéricas y los valores ausentes:
 
@@ -404,6 +418,16 @@ Podemos comprobar que solo quedan los 7 valores ausentes de la variable Music.ef
 sum(is.na(musicmh))
 ```
 
+### Guardado del dataset preprocesado
+
+Guardamos el dataset preprocesado (limpio, codificado, sin outliers y con los valores ausentes imputados) en la carpeta `outputs`.
+Es el punto de partida común de todos los análisis posteriores, y así se pueden reproducir sin repetir el preprocesamiento.
+
+```{r}
+dir.create("../outputs", showWarnings = FALSE)
+write.csv(musicmh, "../outputs/musicmh_preprocesado.csv", row.names = FALSE)
+```
+
 ## Exploración
 
 Antes de empezar a entrenar nuestros modelos, vamos a explorar un poco nuestras variables y sus relaciones.
@@ -431,7 +455,7 @@ Los cuatro niveles se distribuyen de forma distinta.
 El TOC (OCD) concentra la mayoría de respuestas en el valor 0 (alrededor de 250 personas).
 El insomnio tiene una distribución similar, con un pico de alrededor de 150 personas en el 0. En cambio, la ansiedad se concentra en valores altos, siendo el 7 el más frecuente (casi 125 personas).
 Por otro lado, la depresión tiene una distribución donde los valores se encuentran más repartidos.
-Además, hay algunos valores decimales con uno o dos casos, que deberemos tratar.
+Además, hay algunos valores decimales con uno o dos casos, que redondeamos al entero más cercano cuando predecimos estos niveles (ver [Estudio de los valores de las métricas](#valores-metricas)).
 
 ### Distribución del efecto percibido de la música
 
@@ -1186,7 +1210,7 @@ Para mejorar los resultados, sería necesario contar con más respuestas de pers
 
 ### Estudio comparativo entre regresión y clasificación
 
-A continuación se realizará un estudio comparativo entre dos conjuntos modelos predictivos, prediciendo éstos las distintas métricas de salud mental (ansiedad, depresión, insomnio, TOC).
+A continuación se realizará un estudio comparativo entre dos conjuntos de modelos predictivos, que predicen las distintas métricas de salud mental (ansiedad, depresión, insomnio, TOC).
 
 Se compararán así dos técnicas:
 
@@ -1198,9 +1222,9 @@ Se compararán así dos técnicas:
 source("scripts/regression.R")
 ```
 
-#### Estudio de los valores de las métricas
+#### Estudio de los valores de las métricas {#valores-metricas}
 
-Para comenzar, estudiaremos los posibles valores de las métricas, así como la proporción de muestras de cada éstos.
+Para comenzar, estudiaremos los posibles valores de las métricas, así como la proporción de muestras de cada uno de ellos.
 
 ```{r}
 musicmh_regr <- musicmh |> remove_na_target_rows_classification()
@@ -1233,13 +1257,20 @@ Teniendo los valores de las métricas discretizados, pasaremos a un estudio de l
 
 #### Estudio de la correlación de los atributos
 
-De cara a seleccionar los atributos a utilizar como variables predictoras en la regresión, realizaremos un estudio su correlación con respecto a cada variable objetivo:
+De cara a seleccionar los atributos a utilizar como variables predictoras en la regresión, realizaremos un estudio de su correlación con respecto a cada variable objetivo:
 
 ```{r}
 musicmh_regr |> regression_get_cor(0.25)
 ```
 
-Como podemos observar, ningún atributo está especialmente correlacionado con las variables objetivo (solo un caso presenta un coeficiente de correlación superior al 50%), con lo que no descartaremos ningún atributo para la regresión.
+Para cada trastorno se muestran las variables cuya correlación supera 0,25 en valor absoluto.
+Las únicas que superan ese umbral son los propios trastornos entre sí (la mayor, entre ansiedad y depresión, de 0,52), que no usamos como predictores.
+Ninguno de los demás atributos (edad, hábitos de escucha, géneros...) supera el umbral con ningún trastorno.
+
+Este estudio nos sirve para dos cosas.
+Por un lado, como ningún atributo destaca sobre los demás, no tenemos un criterio para descartar atributos y mantenemos todos en la regresión.
+Por otro, anticipa que la relación lineal entre los hábitos de escucha y los niveles de los trastornos es débil, por lo que esperamos que los modelos de regresión tengan poca capacidad predictiva.
+Comprobaremos esta hipótesis en el estudio comparativo.
 
 #### Eliminación de columna de género favorito
 
@@ -1433,6 +1464,10 @@ Esto se debe probablemente a que las variables objetivo empleadas son más adecu
 
 Sin embargo, ninguno de los modelos construidos para la predicción ha ofrecido resultados satisfactorios, obteniendo pobres valores de las métricas calculadas y en general ofreciendo un rendimiento inferior a una línea base consistente en predecir la clase mayoritaria para cada observación.
 La causa de estos resultados es muy probablemente el conjunto de datos escogido, el cual emplea una gran cantidad de variables con poca correlación entre ellas, siendo difícil inferir patrones en base a él.
+
+#### Conclusiones
+
+**TODO:** interpretar los resultados de la comparación (RMSE, MAE y R² de la regresión, accuracy de ambos enfoques frente a una línea base) y responder al objetivo 2.
 
 ## Aprendizaje no supervisado
 
@@ -1791,6 +1826,26 @@ El jerárquico coincide algo menos con K-means que antes (ARI en torno a 0,4).
 Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
 Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
 
+### Guardado de los clusters
+
+Guardamos el grupo asignado a cada persona en las tres configuraciones estudiadas, junto con sus datos originales (sin estandarizar), las variables objetivo y su género favorito.
+Así se pueden analizar los grupos sin volver a ejecutar los algoritmos, que son lentos y dependen de la semilla.
+
+```{r}
+musicmh_clusters = remove_na_target_rows_classification(musicmh) |>
+  binarize_music_effects() |>
+  mutate(
+    Fav.genre = fav_genre_nosup,
+    Cluster_kmeans = kmusic$cluster,
+    Cluster_jerarquico = hmusic_clust,
+    Cluster_kmeans_sin_genero = kmusic_sg$cluster,
+    Cluster_jerarquico_sin_genero = hmusic_sg_clust,
+    Cluster_kmeans_pca = kmusic_pca$cluster,
+    Cluster_jerarquico_pca = hmusic_pca_clust
+  )
+write.csv(musicmh_clusters, "../outputs/musicmh_clusters.csv", row.names = FALSE)
+```
+
 ### Resumen
 
 ```{r}
@@ -1816,3 +1871,15 @@ La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los
 Este resultado es coherente con lo observado en la exploración y en el aprendizaje supervisado: los hábitos de escucha están muy poco relacionados con los niveles de los trastornos y solo débilmente con el efecto percibido, por lo que no cabe esperar que unos grupos construidos solo con ellos los separen.
 
 Como trabajo futuro se podrían probar otros enfoques de clustering, como algoritmos basados en densidad (DBSCAN o HDBSCAN), que no fuerzan a asignar todas las observaciones a un grupo y pueden detectar ruido, o métodos pensados para datos mixtos como K-prototypes o PAM con la distancia de Gower, que tratan las variables categóricas sin necesidad de codificarlas como *one-hot*.
+
+## Conclusiones
+
+**TODO:** sección de 400 palabras como máximo que dialogue con el resumen y responda a cada uno de los objetivos planteados en la introducción.
+
+## IA utilizada
+
+**TODO:** herramientas de IA generativa utilizadas, para qué se han usado y algunos prompts de ejemplo.
+
+## Bibliografía
+
+**TODO:** referencias al dataset (Kaggle), a la documentación utilizada (caret, rpart, cluster, Rtsne...), a los métodos citados (ARI, silhouette, t-SNE, PCA) y a otros códigos estudiados.
