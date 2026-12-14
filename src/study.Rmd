@@ -1282,8 +1282,8 @@ num_folds = 10
 lms <- regression_train_models(
   musicmh_regr_anxiety,
   musicmh_regr_depression,
-  musicmh_regr_insomnia,
   musicmh_regr_ocd,
+  musicmh_regr_insomnia,
   num_folds
 )
 lm_anxiety <- lms[[1]]
@@ -1306,8 +1306,8 @@ tune_grid = data.frame(k = seq(2, 40))
 knns <- regression_train_knn(
   musicmh_knn_anxiety,
   musicmh_knn_depression,
-  musicmh_knn_insomnia,
   musicmh_knn_ocd,
+  musicmh_knn_insomnia,
   num_folds,
   tune_grid = tune_grid
 )
@@ -1342,6 +1342,8 @@ as.data.frame(lm_ocd$results)
 as.data.frame(lm_insomnia$results)
 ```
 
+Observamos que, en general, se obtienen valores bastante bajos del R² (muy cercanos a 0) y bastante altos en las métricas de error (estando el RMSE en el entorno de 3), con lo que constatamos que los modelos construidos no son una buena opción para estas tareas predictivas.
+
 Realizamos el mismo proceso para los de los modelos basados en kNN:
 
 ```{r}
@@ -1350,6 +1352,9 @@ as.data.frame(knn_depression$results |> filter(k == knn_depression$bestTune$k))
 as.data.frame(knn_ocd$results |> filter(k == knn_ocd$bestTune$k))
 as.data.frame(knn_insomnia$results |> filter(k == knn_insomnia$bestTune$k))
 ```
+
+Observamos que la *Accuracy* está en el entorno del 15% salvo en el modelo del TOC, en el cual supera el 30%, con lo que los modelos basados en kNN tampoco constituirían una buena solución para la tarea que nos atañe.
+Además, vemos que el área bajo la curva ROC (AUC) está en el entorno del 50%, lo cual indica que estos modelos no disciernen bien entre clases, prediciéndolas con igual probabilidad.
 
 Para poder realizar un análisis comparativo, discretizamos las predicciones realizadas por los modelos de regresión mediante un redondeo, de tal manera que podamos medir el rendimiento de ambos tipos de modelos mediante las mismas métricas.
 
@@ -1380,7 +1385,54 @@ accuracy <- data.frame(
 accuracy
 ```
 
-Podemos constatar así que, en general, los modelos basados en kNN obtienen mejores valores de la métrica en comparación con los regresores lineales.
+Podemos constatar así que, en general, los modelos basados en kNN obtienen mejores valores de la métrica en comparación con los regresores lineales, pese a que ninguno de los modelos construidos presentan un buen funcionamiento.
+
+#### Comparación con línea base ZeroR
+
+A continuación, compararemos los modelos construidos con la línea base ZeroR, la cual sencillamente predice la clase mayoritaria entre los ejemplos contenidos en el dataset.
+Para ello, primero entrenamos los modelos pertinentes:
+
+```{r}
+zerors = regression_train_zeror(
+  musicmh_knn_anxiety,
+  musicmh_knn_depression,
+  musicmh_knn_ocd,
+  musicmh_knn_insomnia
+)
+zeror_anxiety = zerors[[1]]
+zeror_depression = zerors[[2]]
+zeror_ocd = zerors[[3]]
+zeror_insomnia = zerors[[4]]
+```
+
+Y, posteriormente, mostramos los resultados obtenidos:
+
+```{r}
+as.data.frame(zeror_anxiety$results)
+as.data.frame(zeror_depression$results)
+as.data.frame(zeror_ocd$results)
+as.data.frame(zeror_insomnia$results)
+```
+
+Así, podemos observar que:
+
+- Entre los modelos de predicción de la ansiedad, ZeroR obtiene un mejor rendimiento.
+
+- Para la predicción de la depresión, kNN consigue los mejores resultados mientras que ZeroR queda en segundo puesto.
+
+- Para la predicción del Trastorno Obsesivo Compulsivo, ZeroR obtiene mejores resultados.
+
+- Para la predicción del insomnio, ZeroR obtiene los mejores resultados.
+
+De esta forma, podemos concluir que, en general, los modelos construidos funcionan peor que predecir la clase mayoritaria en todos los ejemplos.
+
+#### Conclusiones
+
+A la luz de los resultados obtenidos tras este estudio comparativo, podemos ver cómo kNN supera a la regresión a la hora de predecir las distintas métricas de salud mental.
+Esto se debe probablemente a que las variables objetivo empleadas son más adecuadas para modelos de clasificación, dado que, pese a emplear valores numéricos, se trata de variables cualitativas, las cuales se pueden predecir de forma más natural mediante un modelo de clasificación que de regresión.
+
+Sin embargo, ninguno de los modelos construidos para la predicción ha ofrecido resultados satisfactorios, obteniendo pobres valores de las métricas calculadas y en general ofreciendo un rendimiento inferior a una línea base consistente en predecir la clase mayoritaria para cada observación.
+La causa de estos resultados es muy probablemente el conjunto de datos escogido, el cual emplea una gran cantidad de variables con poca correlación entre ellas, siendo difícil inferir patrones en base a él.
 
 ## Aprendizaje no supervisado
 
