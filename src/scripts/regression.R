@@ -20,18 +20,12 @@ regression_count_levels = function(data) {
 }
 
 regression_get_cor = function(data, threshold = 0.25) {
-  cor_anxiety = musicmh_regr |> cor(musicmh_regr$Anxiety)
-  cor_depression = musicmh_regr |> cor(musicmh_regr$Depression)
-  cor_insomnia = musicmh_regr |> cor(musicmh_regr$Insomnia)
-  cor_ocd = musicmh_regr |> cor(musicmh_regr$OCD)
-  
+  targets = c("Anxiety", "Depression", "Insomnia", "OCD")
   return (
-    list(
-      as.data.frame(cor_anxiety) |> filter(abs(V1) > threshold),
-      as.data.frame(cor_depression) |> filter(abs(V1) > threshold),
-      as.data.frame(cor_insomnia) |> filter(abs(V1) > threshold),
-      as.data.frame(cor_ocd) |> filter(abs(V1) > threshold)
-    )
+    lapply(targets, function(target) {
+      cors = as.data.frame(cor(data, data[[target]]))
+      cors |> filter(rownames(cors) != target & abs(V1) > threshold)
+    }) |> setNames(targets)
   )
 }
 
