@@ -1661,7 +1661,7 @@ kmeans2d = plot_tsne_2d(km_tsne_df, "Visualización grupos K-means")
 kmeans2d
 ```
 
-```{r}
+```{r, warning=FALSE}
 
 
 km_tsne_df3D = data.frame(
@@ -1690,7 +1690,7 @@ jerarquico2d = plot_tsne_2d(hcl_tsne_df, "Visualización grupos jerárquico")
 jerarquico2d
 ```
 
-```{r}
+```{r, warning=FALSE}
 hcl_tsne_df3D = data.frame(
   X = tsne3D$Y[, 1],
   Y = tsne3D$Y[, 2],
@@ -1898,6 +1898,7 @@ summarise_targets_by_cluster(kmusic_pca$cluster, targets_nosup)
 Tras PCA el número de grupos óptimo sigue siendo 2 y el silhouette mejora ligeramente (de 0,10 a 0,12), ya que al descartar las componentes de menor varianza se elimina parte del ruido.
 Aun así, la partición de K-means es prácticamente la misma que sin PCA (ARI cercano a 1 entre ambas), con los mismos dos perfiles de oyentes y las mismas diferencias en los objetivos.
 El que sí cambia es el jerárquico, que ahora se parece más a K-means (ARI en torno a 0,5, frente a 0,12 sin PCA).
+Con esta partición, el jerárquico también detecta diferencias significativas en la ansiedad, la depresión y el efecto percibido, en la misma línea que K-means.
 Esto refleja su inestabilidad en estos datos: al no haber grupos claros, pequeños cambios en la entrada bastan para modificar el corte del árbol.
 Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
 Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
@@ -1943,7 +1944,7 @@ En ninguna de las tres configuraciones los grupos encontrados se corresponden co
 Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
 Al eliminarlo, los datos no presentan una estructura de grupos clara (silhouette en torno a 0,1) y la mejor partición separa a los oyentes más activos del resto.
 Los oyentes más activos perciben con algo más de frecuencia que la música mejora su salud mental, pero la diferencia es pequeña.
-La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los grupos, pero no cambia la partición ni la acerca a los objetivos.
+La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los grupos, pero no cambia la partición de K-means ni la acerca a los objetivos.
 
 Este resultado es coherente con lo observado en la exploración y en el aprendizaje supervisado: los hábitos de escucha están muy poco relacionados con los niveles de los trastornos y solo débilmente con el efecto percibido, por lo que no cabe esperar que unos grupos construidos solo con ellos los separen.
 
