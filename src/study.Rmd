@@ -1235,6 +1235,10 @@ Se compararán así dos técnicas:
 
 -   **Regresión lineal multivariable** trabajando directamente sobre los valores de las métricas.
 
+Hemos elegido kNN como clasificador debido a que es un modelo que trata de forma natural problemas con muchas clases (en este caso 11 por trastorno) y que tiene un único hiperparámetro, el número de vecinos `k`, que podemos ajustar mediante validación cruzada.
+Además, no supone ninguna forma concreta en la relación entre los atributos y el objetivo, lo que hace que sea un buen contraste respecto a la regresión lineal, que asume una relación lineal.
+Como kNN se basa en distancias, estandarizaremos los atributos antes de entrenarlo.
+
 ```{r}
 source("scripts/regression.R")
 ```
