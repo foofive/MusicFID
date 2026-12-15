@@ -1516,10 +1516,16 @@ plot_elbow_silhouette(ks, res["sse", ], res["sil", ], "K-means")
 
 set.seed(34)
 kmusic = kmeans(musicmh_nosup, centers = 16, nstart = 70, iter.max = 50)
+sil_kmusic = mean(silhouette(kmusic$cluster, km_dist)[, 3])
+
+cat("k = 16 en la curva:     SSE", round(res["sse", ks == 16]), " silhouette", round(res["sil", ks == 16], 3), "\n")
+cat("k = 16 en el modelo final: SSE", round(kmusic$tot.withinss), " silhouette", round(sil_kmusic, 3), "\n")
 ```
 
-El SSE no presenta un codo marcado, pero el coeficiente de silhouette crece hasta alcanzar su máximo en torno a `k = 15`-`16` (los dos valores están prácticamente empatados) y después desciende.
-Seleccionamos `k = 16`, que coincide además con el valor que obtendremos en el clustering jerárquico.
+El SSE no presenta un codo marcado, pero el coeficiente de silhouette crece hasta alcanzar su máximo en torno a `k = 15` (0,21) y después desciende.
+La curva es algo irregular en esa zona porque, con tantos centros, K-means puede quedarse en un óptimo local incluso con 70 inicializaciones.
+Es lo que ocurre en `k = 16`: al ajustar el modelo final encontramos una solución mejor que la de la curva, con menor SSE y un silhouette de 0,22, superior al de cualquier otro `k`.
+Por eso seleccionamos `k = 16`, que coincide además con el valor que obtendremos en el clustering jerárquico.
 En cualquier caso, un silhouette máximo de aproximadamente 0,2 indica una estructura de grupos débil, con bastante solapamiento entre clusters.
 
 ### Clustering jerárquico
@@ -1706,7 +1712,7 @@ par(mfrow = c(1, 1))
 c(kmeans = k_km_sg, jerarquico = k_h_sg)
 ```
 
-El SSE desciende de forma suave, sin codo, y el silhouette es máximo para `k = 2` en ambos algoritmos, aunque con valores en torno a 0,1, todavía más bajos que antes.
+El SSE desciende de forma suave, sin codo, y el silhouette es máximo para `k = 2` en ambos algoritmos, aunque con valores todavía más bajos que antes (0,10 en K-means y 0,06 en el jerárquico).
 Al quitar el género favorito desaparecen los grupos artificiales y queda una estructura muy débil.
 
 ```{r}
@@ -1718,7 +1724,8 @@ table(K_means = kmusic_sg$cluster, Jerarquico = hmusic_sg_clust)
 cat("ARI K-means vs jerárquico:", round(adjusted_rand_index(kmusic_sg$cluster, hmusic_sg_clust), 3), "\n")
 ```
 
-Ambos algoritmos coinciden solo parcialmente (ARI en torno a 0,5), lo que vuelve a indicar que la separación entre grupos no es nítida.
+Ambos algoritmos coinciden muy poco (ARI en torno a 0,12): K-means divide a las personas en dos mitades parecidas, mientras que el jerárquico separa un grupo pequeño (144 personas, casi todas del primer cluster de K-means) del resto.
+Que dos algoritmos encuentren particiones tan distintas vuelve a indicar que la separación entre grupos no es nítida.
 Para interpretar los dos grupos de K-means representamos el valor medio estandarizado de cada variable en cada centro.
 
 ```{r fig.height = 7, fig.width = 9}
@@ -1745,6 +1752,7 @@ summarise_targets_by_cluster(kmusic_sg$cluster, targets_nosup)
 
 Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles de cada trastorno y en ambos la mayoría de personas percibe que la música mejora su salud mental, por lo que el ARI sigue siendo prácticamente 0. Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oyentes más activos (más jóvenes, más horas de escucha, escuchan con más frecuencia casi todos los géneros, sobre todo Hip hop, Rap, R&B y Lofi, exploran música nueva y escuchan en otros idiomas) del resto.
 En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
+En cambio, en los grupos del jerárquico ningún objetivo presenta diferencias significativas, por lo que esta relación depende del algoritmo utilizado.
 Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
 
 ### Reducción de dimensionalidad mediante PCA
@@ -1822,7 +1830,8 @@ summarise_targets_by_cluster(kmusic_pca$cluster, targets_nosup)
 
 Tras PCA el número de grupos óptimo sigue siendo 2 y el silhouette mejora ligeramente (de 0,10 a 0,12), ya que al descartar las componentes de menor varianza se elimina parte del ruido.
 Aun así, la partición de K-means es prácticamente la misma que sin PCA (ARI cercano a 1 entre ambas), con los mismos dos perfiles de oyentes y las mismas diferencias en los objetivos.
-El jerárquico coincide algo menos con K-means que antes (ARI en torno a 0,4).
+El que sí cambia es el jerárquico, que ahora se parece más a K-means (ARI en torno a 0,5, frente a 0,12 sin PCA).
+Esto refleja su inestabilidad en estos datos: al no haber grupos claros, pequeños cambios en la entrada bastan para modificar el corte del árbol.
 Por tanto, reducir la dimensionalidad no hace aparecer grupos nuevos ni mejora la correspondencia con las etiquetas reales.
 Debemos interpretar estas gráficas con cautela, ya que PCA conserva información global y t-SNE representa relaciones locales.
 
@@ -1853,7 +1862,7 @@ data.frame(
   Configuracion = c("Todas las variables (k = 16)", "Sin género favorito", "Sin género favorito + PCA"),
   Variables = c(ncol(musicmh_nosup), ncol(musicmh_nosup_sg), ncol(pca_scores)),
   k = c(16, k_km_sg, k_km_pca),
-  Silhouette_kmeans = c(res["sil", ks == 16], max(res_sg["sil", ]), max(res_pca["sil", ])),
+  Silhouette_kmeans = c(sil_kmusic, max(res_sg["sil", ]), max(res_pca["sil", ])),
   ARI_kmeans_jerarquico = c(adjusted_rand_index(kmusic$cluster, hmusic_clust),
                             adjusted_rand_index(kmusic_sg$cluster, hmusic_sg_clust),
                             adjusted_rand_index(kmusic_pca$cluster, hmusic_pca_clust))
