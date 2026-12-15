@@ -1,13 +1,6 @@
 # baselines
 # variable: Music.effects
 
-# Preprocesamiento previo
-supervised_music_effects_preprocessing = function(data){
-  data = remove_na_target_rows_classification(data)
-  data = impute_all_na(data)
-  return (data)
-}
-
 # Agrupa Music.effects en dos clases: "Improve" y "Not.improve"
 # (Music.effects codificada: 0 = Worsen, 1 = No effect, 2 = Improve)
 binarize_music_effects = function(data){
@@ -130,3 +123,32 @@ nb_model = list(
     as.data.frame(predict(modelFit, as.data.frame(newdata), type = "raw")),
   sort = function(x) x
 )
+
+# ------------------------------------------------------------------
+# Seleccion de atributos
+# ------------------------------------------------------------------
+
+# Filtro: p-valor de Kruskal-Wallis de cada atributo frente a la clase
+filter_p_values = function(x, y){
+  sort(sapply(as.data.frame(x), function(v){
+    if (length(unique(v)) < 2) return (1)
+    kruskal.test(v, factor(y, ordered = FALSE))$p.value
+  }))
+}
+
+# Wrapper: funciones para rfe() con Naive Bayes y up-sampling en cada particion
+nb_rfe_functions = nbFuncs
+nb_rfe_functions$summary = music_effects_summary
+nb_rfe_functions$fit = function(x, y, first, last, ...){
+  up = upSample(as.data.frame(x), y, yname = "Class")
+  imputer = preProcess(up[, colnames(x), drop = FALSE], method = "medianImpute")
+  model = e1071::naiveBayes(predict(imputer, up[, colnames(x), drop = FALSE]), up$Class)
+  list(imputer = imputer, model = model)
+}
+nb_rfe_functions$pred = function(object, x){
+  predict(object$model, predict(object$imputer, as.data.frame(x)), type = "class")
+}
+nb_rfe_functions$rank = function(object, x, y){
+  p = filter_p_values(x, y)
+  data.frame(Overall = -log10(p), var = names(p))
+}

@@ -1,42 +1,44 @@
 ---
-title: "MusicFID"
+title: "Tu playlist no es un diagnóstico: qué revelan (y qué no) nuestros hábitos musicales sobre la salud mental"
+author: "Equipo 4"
 output:
-  html_document: default
-date: "2026-11-19"
-editor_options: 
-  markdown: 
+  html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+date: "2026-12-15"
+editor_options:
+  markdown:
     wrap: sentence
 ---
 
-# Music and Mental Health Survey Results.
+```{css, echo = FALSE}
+h1.title { font-size: 28px; }
+h2 { font-size: 25px; }
+h3 { font-size: 22px; }
+h4 { font-size: 20px; }
+h5 { font-size: 17px; }
+```
 
-## FID Project. 2026/2027
-
-**TODO (título):** cambiar el título por uno explicativo, de dos líneas como máximo, sin abreviaturas y que transmita el resultado principal (también el `title` del YAML).
+Proyecto de Fundamentos de Ingeniería de Datos, curso 2026/2027.
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-```{r}
-# install.packages("tidyverse")
-# install.packages("caret")
-# install.packages("ggplot2")
-# install.packages("corrplot")
-# install.packages("dplyr")
-# install.packages("gapminder")
-# install.packages("plotly")
-# install.packages("Rtsne")
-# install.packages("cluster")
-# install.packages("gridExtra")
-# install.packages("rpart.plot")
+Para ejecutar este notebook hace falta R 4.1 o superior.
+El siguiente bloque instala los paquetes que falten y carga los que usamos directamente; el resto (`rpart`, `e1071`, `MLmetrics`, `gridExtra`, `rpart.plot` y `scales`) los utilizan caret o nuestras funciones.
+Las versiones exactas con las que se ha generado el informe están al final, en [Información de la sesión](#sesion).
+
+```{r paquetes, message=FALSE, warning=FALSE, results='hide'}
+paquetes = c("tidyverse", "caret", "corrplot", "plotly", "Rtsne", "cluster",
+             "rpart", "rpart.plot", "e1071", "MLmetrics", "gridExtra", "scales")
+faltan = setdiff(paquetes, rownames(installed.packages()))
+if (length(faltan) > 0) install.packages(faltan, repos = "https://cloud.r-project.org", quiet = TRUE)
 
 library(tidyverse)
 library(caret)
-library(ggplot2)
 library(corrplot)
-library(dplyr)
-library(gapminder)
 library(plotly)
 library(Rtsne)
 library(cluster)
@@ -54,23 +56,36 @@ Trabajo realizado por el *Equipo 4*, compuesto por:
 
 -   Guillermo Ciria González
 
+## Tareas realizadas
+
+-   **Preprocesamiento**: limpieza de columnas, conversión y codificación de variables, tratamiento de los valores atípicos del BPM e imputación de los valores ausentes.
+-   **Exploración y visualización**: distribución de los trastornos, del efecto percibido, de los géneros y de la edad, y relaciones entre ellos.
+-   **Aprendizaje supervisado, problema 1**: clasificación del efecto percibido de la música con kNN, Naive Bayes y árboles de decisión, comparados con dos líneas base (ZeroR y OneR), y selección de atributos con un filtro y un wrapper.
+-   **Aprendizaje supervisado, problema 2**: estudio comparativo de dos técnicas para predecir los niveles de los trastornos, kNN y regresión lineal multivariable. Comparamos sus resultados entre sí y con líneas base para determinar cuál es más adecuada para la tarea.
+-   **Aprendizaje no supervisado**: agrupación de los encuestados con K-Means y clustering jerárquico, con y sin el género favorito y tras reducir la dimensionalidad con PCA.
+-   **Discusión y conclusiones**: interpretación de los resultados, limitaciones y respuesta a los objetivos planteados.
+
 ## Resumen
 
-**TODO:** un párrafo de 300 palabras como máximo, para no expertos y sin citas, tablas ni figuras: contexto del problema, qué hemos hecho y qué hemos encontrado.
+La música forma parte de la vida diaria de la mayoría de las personas y muchas la usan para sentirse mejor, pero no está claro si la forma en que la escuchamos dice algo sobre nuestra salud mental. Para estudiarlo, analizamos una encuesta pública en la que más de 700 personas, en su mayoría jóvenes, indicaron cuánta música escuchan, qué géneros prefieren, qué nivel de ansiedad, depresión, insomnio y trastorno obsesivo compulsivo creen tener y si la música mejora su salud mental. Con estos datos nos planteamos tres preguntas: si es posible predecir quién percibe que la música le ayuda, si se puede estimar el nivel de cada trastorno a partir de los hábitos de escucha y si existen grupos de oyentes con una salud mental distinta. Tres de cada cuatro encuestados afirman que la música mejora su salud mental. Sin embargo, ninguno de los métodos que probamos logra predecir de forma fiable quiénes son, y las estimaciones del nivel de los trastornos se equivocan de media en más de dos puntos en una escala de 0 a 10, casi lo mismo que si respondiéramos siempre el valor central. Los grupos de oyentes tampoco se diferencian claramente en su salud mental, aunque quienes escuchan música de forma más activa perciben algo más a menudo que les ayuda. En conjunto, saber qué música escucha una persona, y cuánta, dice muy poco sobre su salud mental. Estos resultados deben interpretarse con cuidado, ya que los datos proceden de una encuesta voluntaria en la que cada persona valora su propio estado.
 
 ## Introducción
 
-**TODO:** antecedentes y motivación del estudio (relación entre música y salud mental, musicoterapia, por qué interesa esta encuesta).
-La introducción completa (con objetivos, limitaciones y pipeline) no debe superar las 1000 palabras.
+Según la Organización Mundial de la Salud, casi una de cada siete personas en el mundo vive con un trastorno mental, y los de ansiedad y los depresivos son los más frecuentes (OMS, 2025). Por ello, interesa estudiar recursos accesibles que puedan contribuir al bienestar, y la música es uno de los más presentes en la vida cotidiana.
 
-## Objetivos del estudio
+Existen evidencias de sus beneficios en contextos controlados. Un metaanálisis de 104 ensayos concluyó que las intervenciones con música reducen el estrés, tanto a nivel fisiológico como psicológico (de Witte et al., 2020). Asimismo, una revisión Cochrane encontró que añadir musicoterapia al tratamiento habitual de la depresión mejora los síntomas a corto plazo (Aalbers et al., 2017).
+
+Sin embargo, escuchar música por cuenta propia no equivale a una terapia, y su efecto no siempre es positivo. Por ejemplo, las personas con depresión tienden más a usar la música para rumiar en grupo, es decir, para dar vueltas a pensamientos negativos (Garrido et al., 2017).
+
+Esto motiva nuestro estudio: queremos comprobar si los hábitos cotidianos de escucha, como las horas, los géneros o el contexto, guardan relación con la salud mental de las personas y con el efecto que perciben de la música. Para ello usamos una encuesta pública que recoge ambos aspectos en más de 700 personas (Rasgaitis, 2022).
+
+### Objetivos del estudio
 
 Este trabajo analiza la relación entre los hábitos de escucha de música y la salud mental autoinformada a partir de la encuesta "Music & Mental Health Survey Results" de Kaggle.
 
 Abordamos dos problemas de aprendizaje supervisado:
 
-1\.
-**Efecto percibido de la música** (Music.effects).
+1\. **Efecto percibido de la música** (Music.effects).
 Clasificamos si la persona percibe que la música mejora su salud mental o no.
 Con las categorías:
 
@@ -78,8 +93,7 @@ Con las categorías:
 
 -   No mejora: La música empeora la salud mental o no tiene efecto sobre la misma.
 
-2\.
-**Niveles de los trastornos de salud mental** (Anxiety, Depression, Insomnia y OCD).
+2\. **Niveles de los trastornos de salud mental** (Anxiety, Depression, Insomnia y OCD).
 Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques que comparamos:
 
 -   **Clasificación**: cada valor entero de la escala es una clase, el modelo predice la clase.
@@ -87,8 +101,7 @@ Para cada trastorno estimamos su nivel en la escala del 0 al 10 con dos enfoques
 
 Además, abordamos un problema de aprendizaje no supervisado:
 
-3\.
-**Agrupación de los encuestados** según su edad y sus hábitos de escucha.
+3\. **Agrupación de los encuestados** según su edad y sus hábitos de escucha.
 Buscamos grupos de personas con características parecidas sin usar los niveles de los trastornos ni el efecto percibido de la música, y después comprobamos si esos grupos se corresponden con ellos.
 Comparamos dos algoritmos:
 
@@ -97,7 +110,7 @@ Comparamos dos algoritmos:
 
 Finalmente, repetimos el análisis tras reducir la dimensionalidad con PCA.
 
-## Limitaciones de los datos
+### Limitaciones de los datos
 
 Los datos proceden de una encuesta voluntaria que se ofreció principalmente a través de redes sociales (como Reddit y Discord) y en espacios públicos como bibliotecas y parques, de modo que la muestra está sesgada hacia el público que frecuenta estos espacios, generalmente gente joven.
 
@@ -106,9 +119,9 @@ Esto puede introducir sesgos y errores de medición, ya que los encuestados pued
 
 Por lo tanto, las conclusiones de este trabajo deben interpretarse con cuidado y no generalizarse a la población general.
 
-## Pipeline de análisis
+### Pipeline de análisis
 
-**TODO:** párrafo final de la introducción que resuma el pipeline aplicado: preprocesamiento, exploración y visualización, clasificación del efecto percibido, comparación entre regresión y clasificación de los niveles de los trastornos, y clustering con y sin PCA.
+El análisis sigue estos pasos. Primero, preprocesamos los datos: eliminamos las columnas irrelevantes, codificamos las variables categóricas, tratamos los valores atípicos del BPM e imputamos los valores ausentes, en los modelos supervisados siempre dentro de los datos de entrenamiento. Después, exploramos y visualizamos la muestra, los trastornos y los géneros musicales. A continuación, clasificamos el efecto percibido de la música con kNN, Naive Bayes y árboles de decisión, los comparamos con dos modelos base (ZeroR y OneR) y estudiamos si seleccionar atributos mejora los resultados. En el segundo problema, comparamos la regresión lineal y la clasificación con kNN para estimar el nivel de cada trastorno. Por último, agrupamos a los encuestados con K-Means y clustering jerárquico, con y sin el género favorito y tras aplicar PCA, y comprobamos si los grupos se corresponden con los trastornos o con el efecto percibido.
 
 ## Dataset
 
@@ -162,7 +175,7 @@ Primero, leemos el fichero CSV con los datos de la encuesta.
 Se interpretan las celdas vacías, que corresponden a respuestas no dadas, como valores ausentes.
 
 ```{r}
-raw_musicmh = read.csv("../inputs/mxmh_survey_results.csv", na.strings = c(""))
+raw_musicmh = read.csv("../data/inputs/mxmh_survey_results.csv", na.strings = c(""))
 ```
 
 Comprobamos que las dimensiones del dataset son las esperadas:
@@ -214,7 +227,7 @@ Estos casos se tratan en el segundo problema supervisado (ver [Estudio de los va
 
 Visualizamos un resumen de los datos para ver los rangos de las variables numéricas y los valores ausentes:
 
-```{r summary, echo=FALSE}
+```{r summary}
 summary(raw_musicmh)
 ```
 
@@ -225,7 +238,7 @@ Por un lado, podemos observar los valores ausentes de las variables numéricas:
 -   Age: 1 valor ausente.
 
 -   BPM: 107 valores ausentes.
-    En las variables de texto, summary() solo muestra la longitud, la clase y el modo, así que sus valores ausentes (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) se contarán en el preprocesado.
+    En las variables de texto, `summary()` solo muestra la longitud, la clase y el modo, así que sus valores ausentes (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) se contarán en el preprocesado.
 
 Además, podemos observar algunos valores extraños en las variables numéricas:
 
@@ -241,7 +254,7 @@ La mediana de horas escuchadas al día es de 3, la mitad de los encuestados escu
 ## Preprocesamiento
 
 Antes de analizar nuestros datos, hay que preprocesarlos.
-Las funciones de preprocesado las hemos definido en un script aparte, que se encuentra en "scripts/preprocessing.R".
+Las funciones de preprocesado las hemos definido en un script aparte, que se encuentra en `scripts/preprocessing.R`.
 Cargamos las funciones con:
 
 ```{r}
@@ -259,7 +272,7 @@ Estas son:
 
 -   Primary.streaming.service: no responde a ninguna de nuestras preguntas.
 
-Usamos la función remove_noise_columns sobre nuestro dataset para eliminar estas columnas:
+Usamos la función `remove_noise_columns` sobre nuestro dataset para eliminar estas columnas:
 
 ```{r}
 musicmh = remove_noise_columns(raw_musicmh)
@@ -275,7 +288,7 @@ La única excepción es la variable Fav.genre, que convertiremos más adelante a
 musicmh = convert_columns_to_factor(musicmh)
 ```
 
-Con la función summary(), comprobamos que las variables se han convertido correctamente a factores y que los valores de cada factor son los esperados:
+Con la función `summary()`, comprobamos que las variables se han convertido correctamente a factores y que los valores de cada factor son los esperados:
 
 ```{r}
 summary(musicmh)
@@ -304,8 +317,9 @@ Trataremos estos valores en una sección posterior, ya que para poder imputarlos
 
 Las variables de tipo factor no se pueden usar directamente en muchos algoritmos de aprendizaje automático, por lo que las codificamos a variables numéricas.
 
-Para codificar las variables ordinales usamos la función ordinal_cols_encoder, que asigna un número entero a cada nivel del factor manteniendo el orden de los niveles.
+Para codificar las variables ordinales usamos la función `ordinal_cols_encoder`, que asigna un número entero a cada nivel del factor manteniendo el orden de los niveles.
 Por ejemplo, para las variables de frecuencia de escucha, asignamos 0 a "Never", 1 a "Rarely", 2 a "Sometimes" y 3 a "Very frequently".
+Con esta codificación asumimos que la distancia entre niveles consecutivos es la misma, una simplificación habitual con escalas ordinales.
 Codificamos también las variables binarias Sí/No, asignando 0 a "No" y 1 a "Yes".
 Para `Music.effects` aplicamos el mismo criterio: 0 para "Worsen", 1 para "No effect" y 2 para "Improve".
 
@@ -313,8 +327,8 @@ Para `Music.effects` aplicamos el mismo criterio: 0 para "Worsen", 1 para "No ef
 musicmh = ordinal_cols_encoder(musicmh)
 ```
 
-Por otro lado, para codificar las variables nominales usamos la función nominal_cols_encoder.
-Esta función usa el método dummyVars() para crear una variable para cada nivel del factor, esto lo aplicamos sobre la única variable nominal que tenemos, Fav.genre que tiene 16 valores.
+Por otro lado, para codificar las variables nominales usamos la función `nominal_cols_encoder`.
+Esta función usa el método `dummyVars()` para crear una variable para cada nivel del factor. La aplicamos sobre la única variable nominal que tenemos, Fav.genre, que tiene 16 valores.
 El resultado es un dataset con 16 columnas nuevas, una por cada valor de Fav.genre, con valores 0 o 1 indicando si la persona tiene ese género favorito o no.
 La columna original Fav.genre se elimina.
 Como cada persona tiene un único género favorito, en cada fila solo una de las 16 columnas vale 1.
@@ -348,41 +362,42 @@ Por otro lado, la mediana es 120, lo cual es un valor normal conociendo el domin
 Para visualizar todo esto, creamos un boxplot de la variable BPM:
 
 ```{r}
-p1 = ggplot(data=musicmh,aes(x=1,y=BPM))+geom_boxplot()
+p1 = ggplot(data = musicmh, aes(x = 1, y = BPM)) + geom_boxplot() + labs(x = NULL)
 
-subplot(p1)
+ggplotly(p1)
 ```
 
 Para considerar un valor como outlier nos vamos a basar en el dominio de la variable.
-Hemos consultado las siguientes webs de metrónomos en línea y una web del BPM habitual por género musical:
+Hemos consultado las siguientes webs de metrónomos en línea y una página sobre las pulsaciones por minuto:
 
 -   <https://www.musicca.com/es/metronomo>
 -   <https://www.imusic-school.com/es/herramientas/metronomo-en-linea/>
 -   <https://es.wikipedia.org/wiki/Pulsaciones_por_minuto>
 
 Tomamos 20 y 240 BPM como límites amplios que cubren los tempos habituales, y consideramos anómalos los valores por debajo de 20 o por encima de 240.
-Para eliminar estos valores, hemos creado la función remove_outlier_bpm_values.
+
+Con la función `remove_outlier_bpm_values` convertimos estos valores en ausentes (NA), sin eliminar a las personas, y los imputamos más adelante con el resto de valores ausentes.
 
 ```{r}
 musicmh = remove_outlier_bpm_values(musicmh)
 ```
 
-Realizamos otra visualización para comprobar que los outliers se han eliminado correctamente:
+Realizamos otra visualización para comprobar que los outliers ya no aparecen:
 
 ```{r}
-p1 = ggplot(data=musicmh,aes(x=1,y=BPM))+geom_boxplot()
+p1 = ggplot(data = musicmh, aes(x = 1, y = BPM)) + geom_boxplot() + labs(x = NULL)
 
-subplot(p1)
+ggplotly(p1)
 ```
 
-Podemos ver que los valores más extremos se han eliminado correctamente, aunque aún hay algunos valores que se encuentran fuera de la caja pero siguen dentro del rango normal para el dominio.
+Podemos ver que los valores más extremos han desaparecido, aunque aún hay algunos que quedan fuera de los bigotes pero siguen dentro del rango normal para el dominio.
 
 ### Tratamiento de valores ausentes
 
 Como vimos, hay variables con valores ausentes que debemos tratar.
 
 Lo primero que vamos a hacer para tratar estos valores es observar si hay ejemplos con un alto número de valores ausentes.
-Con la función return_sorted_na_per_row_if_present calculamos el número de NA de cada ejemplo y mostramos los que tienen un mayor número de NAs:
+Con la función `return_sorted_na_per_row_if_present` calculamos el número de NA de cada ejemplo y mostramos los que tienen un mayor número de NAs:
 
 ```{r}
 sorted_nas = return_sorted_na_per_row_if_present(musicmh)
@@ -391,7 +406,7 @@ head(sorted_nas)
 
 Podemos observar que el ejemplo con mayor número de NAs tiene 6.
 Esto corresponde a 6 de las 30 variables que quedan tras la limpieza (un 20 %).
-Consideramos que hacer una imputación de tantos atributos sería generar una muestra muy artificial, así que hemos decidido eliminarla usando la función anti_join() de dplyr:
+Consideramos que hacer una imputación de tantos atributos sería generar una muestra muy artificial, así que hemos decidido eliminar esta persona usando la función `anti_join()` de dplyr:
 
 ```{r}
 musicmh = anti_join(musicmh, sorted_nas[1,])
@@ -399,22 +414,28 @@ dim(musicmh)
 ```
 
 Ahora, debemos tratar los valores ausentes de las variables restantes.
-Para ello, hemos creado la función impute_all_na.
+Para ello, hemos creado la función `impute_all_na`.
 
 La variable Music.effects tiene 7 valores ausentes, pero al tratarse de la variable a predecir en algunas de nuestras preguntas, hemos decidido no imputarla y eliminar los ejemplos con valores ausentes en esta variable cuando la usemos como variable a predecir.
 Imputarla supondría inventar la respuesta que queremos predecir, lo que sesgaría la clasificación; además, son muy pocos ejemplos (aproximadamente un 1 % de los ejemplos).
 
 La mayoría del resto de variables con NAs tienen muy pocos (entre 1 y 3).
-La excepción es la variable BPM, que tiene 113 valores ausentes.
+La excepción es la variable BPM, que tiene 113 valores ausentes: los 107 originales más los 7 valores anómalos, menos el de la persona que hemos eliminado.
 Esto es razonable ya que la descripción del dataset indica que era una pregunta opcional.
 
-Para imputar hemos decidido usar bagImpute del paquete caret.
+Para imputar hemos decidido usar `bagImpute` del paquete caret.
 Para cada variable con NAs, el método entrena un modelo de árboles agregados con el resto de variables de hábitos y predice el valor ausente.
 
 Las variables objetivo (los cuatro trastornos y `Music.effects`) no se usan como predictoras en la imputación.
 Así, no introducimos una relación de dependencia artificial entre los valores imputados y los que queremos predecir.
 
+Este dataset imputado lo usamos en la exploración, la visualización y el clustering, donde no se evalúan predicciones.
+En los modelos supervisados, en cambio, imputar con todos los datos provocaría una fuga de información (*data leakage*), ya que los ejemplos con los que evaluamos influirían en los valores con los que se entrena.
+Por eso guardamos también una copia sin imputar, `musicmh_sin_imputar`, y en el aprendizaje supervisado imputamos dentro de cada partición, usando solo sus datos de entrenamiento.
+
 ```{r}
+musicmh_sin_imputar = musicmh
+
 set.seed(42)
 musicmh = impute_all_na(musicmh)
 ```
@@ -427,12 +448,12 @@ sum(is.na(musicmh))
 
 ### Guardado del dataset preprocesado
 
-Guardamos el dataset preprocesado (limpio, codificado, sin outliers y con los valores ausentes imputados) en la carpeta `outputs`.
-Es el punto de partida común de todos los análisis posteriores, y así se pueden reproducir sin repetir el preprocesamiento.
+Guardamos el dataset preprocesado (limpio, codificado, sin outliers y con los valores ausentes imputados) en la carpeta `data/outputs`.
+Es el punto de partida de la exploración, la visualización y el clustering, y así se pueden reproducir sin repetir el preprocesamiento.
 
 ```{r}
-dir.create("../outputs", showWarnings = FALSE)
-write.csv(musicmh, "../outputs/musicmh_preprocesado.csv", row.names = FALSE)
+dir.create("../data/outputs", recursive = TRUE, showWarnings = FALSE)
+write.csv(musicmh, "../data/outputs/musicmh_preprocesado.csv", row.names = FALSE)
 ```
 
 ## Exploración
@@ -459,7 +480,7 @@ musicmh |>
 ```
 
 Los cuatro niveles se distribuyen de forma distinta.
-El TOC (OCD) concentra la mayoría de respuestas en el valor 0 (alrededor de 250 personas).
+En el TOC (OCD), el valor más repetido es el 0, con alrededor de 250 personas (una de cada tres).
 El insomnio tiene una distribución similar, con un pico de alrededor de 150 personas en el 0.
 En cambio, la ansiedad se concentra en valores altos, siendo el 7 el más frecuente (casi 125 personas).
 Por otro lado, la depresión tiene una distribución donde los valores se encuentran más repartidos.
@@ -489,7 +510,7 @@ Esto hay que tenerlo en cuenta al usar la variable como objetivo.
 
 ### Correlaciones entre variables
 
-Vamos a observar la correlación entre nuestras variables.
+Vamos a observar la correlación de Pearson entre nuestras variables, que mide la relación lineal entre cada par (de -1 a 1).
 
 Antes de visualizarlo, debemos tener en cuenta que las 16 variables dummies de `Fav.genre` se correlacionan negativamente entre sí por construcción, ya que cada persona tiene un único género favorito.
 
@@ -520,9 +541,9 @@ Aunque sean extremos, son valores posibles dentro de un día, por lo que no hay 
 
 Antes de representar los datos, preparamos una única base para todas las gráficas.
 
-Para las visualizaciones nos interesa tener el género favorito en uns sola columna, así que deshacemos las variables dummy.
+Para las visualizaciones nos interesa tener el género favorito en una sola columna, así que deshacemos las variables dummy.
 
-Por otro lado, añadimos a las frecuencias de escucha sus etiquetas originales para que se más fácil interpretarlas.
+Por otro lado, añadimos a las frecuencias de escucha sus etiquetas originales para que sea más fácil interpretarlas.
 
 ```{r}
 generos_dummy = grep("^Fav_genre", names(musicmh), value = TRUE)
@@ -541,8 +562,8 @@ musicmh_vis = musicmh %>%
 ### Reparto del género favorito
 
 Para ver cuántas personas consideran cada género como su favorito, representamos la variable Fav.genre en un gráfico de sectores.
-Como cada persona tiene un único género favorito, cada respuesta cuenta uns sola vez y los sectores suman el total de la muestra.
-Para esto, filtramos los datos, agrupandolos por género y contando el número de personas de cada uno, para después dibujar los resultados con plot_ly.
+Como cada persona tiene un único género favorito, cada respuesta cuenta una sola vez y los sectores suman el total de la muestra.
+Para esto, filtramos los datos, agrupándolos por género y contando el número de personas de cada uno, para después dibujar los resultados con `plot_ly`.
 
 ```{r}
 pie_data <- musicmh_vis %>%
@@ -564,9 +585,9 @@ fig
 
 ```
 
-Se puede observar que el género favorito más frecuente es Rock con 188 oyentes (alrededos de un cuarto de los encuestados), seguido de Pop con 114 oyentes y Metal con 88 oyentes.
-Entre los tres reunen más de la mitad de la muestra.
-En el extremo opuesto, los géneros Latin y Gospel son los menos escuchados con solo 3 y 6 oyentes respectivamente.
+Se puede observar que el género favorito más frecuente es Rock con 188 oyentes (alrededor de un cuarto de los encuestados), seguido de Pop con 114 oyentes y Metal con 88 oyentes.
+Entre los tres reúnen más de la mitad de la muestra.
+En el extremo opuesto, Latin y Gospel son los géneros que menos personas tienen como favorito, con solo 3 y 6 respectivamente.
 
 ### Horas de escucha frente a niveles de cada trastorno, por género
 
@@ -612,8 +633,8 @@ Primero representamos la ansiedad frente a las horas de escucha:
 dispersion_trastorno(musicmh_vis, "Anxiety")
 ```
 
-Podemos observar que los oyentes de Rock son los que presentan niveles de ansiedad más altos, con más de un 60 % considerando su nivel de ansiedad superior a 5.
-Además, destaca una burbuja grande de oyentes de este género con nivel 7 de ansiedad que solo escuchan 2 horas diarias de Rock.
+Podemos observar que los oyentes de Pop y Rock son los que presentan niveles de ansiedad más altos: un 67 % y un 64 %, respectivamente, considera que su nivel de ansiedad es superior a 5.
+Además, destaca una burbuja grande de oyentes de Rock con nivel 7 de ansiedad que escuchan música 2 horas al día.
 
 Por otro lado, los oyentes de música clásica tienen una media de ansiedad ligeramente más baja que el resto de géneros, aunque la diferencia es pequeña.
 También es curioso que los oyentes de música clásica no superan las 8 horas diarias, mientras que en el resto de géneros hay respuestas de 10 horas o más.
@@ -638,7 +659,7 @@ Se concentran entre 1 y 3 horas y ocupan toda la escala de la depresión, desde 
 Entre las personas que escuchan más horas al día destaca la burbuja de 12 horas con nivel 10, que corresponde a tres oyentes.
 En Metal, en cambio, las burbujas más grandes están en niveles bajos (0 y 3), aunque también hay bastantes entre 6 y 8.
 
-Classical es el género con más personas sin depresión.
+Classical es el género con mayor proporción de personas con nivel 0 de depresión.
 Casi uno de cada cuatro oyentes está en el nivel 0, y su burbuja más grande está en 1 hora con depresión 0.
 En EDM, los cinco oyentes que declaran 10 horas o más tienen niveles de depresión entre 7 y 10, pero son muy pocos para sacar conclusiones.
 
@@ -714,8 +735,6 @@ Las 16 columnas `Frequency..X.` indican con qué frecuencia escucha cada persona
 Las juntamos en un único gráfico de barras apiladas, ordenado por el porcentaje de personas que escuchan el género "Very frequently":
 
 ```{r}
-freq_levels <- c("Never", "Rarely", "Sometimes", "Very frequently")
-
 freq_data <- musicmh_vis %>%
   select(starts_with("Frequency")) %>%
   pivot_longer(everything(), names_to = "Genero", values_to = "Frecuencia") %>%
@@ -809,16 +828,16 @@ Las funciones que usamos para el primer problema están en el script `supervised
 source("scripts/supervised_learning.R")
 ```
 
-### Efecto percibido de la música
+### Problema 1: efecto percibido de la música
 
 Como explicamos en el preprocesado, eliminamos los 7 ejemplos con valores ausentes de `Music.effects`, ya que es la variable que queremos predecir en este problema.
+Partimos del dataset sin imputar para evitar la fuga de información que comentamos en el preprocesado.
 
 ```{r}
-musicmh_class = remove_na_target_rows_classification(musicmh)
+musicmh_class = remove_na_target_rows_classification(musicmh_sin_imputar)
 ```
 
 A diferencia del segundo problema, aquí los niveles de Anxiety, Depression, Insomnia y OCD no son variables objetivo, sino predictoras, ya que es razonable que el nivel de cada trastorno influya en el efecto que la persona percibe de la música.
-Por esto, no eliminamos los valores ausentes de estas variables.
 
 #### Agrupación de clases
 
@@ -903,13 +922,17 @@ Tomamos "Not.improve" como clase positiva, ya que es la clase minoritaria y la m
 Así, la sensibilidad indica la proporción de las personas de "Not.improve" que detecta el modelo, y la especificidad, la proporción de las de "Improve".
 La balanced accuracy es también la métrica con la que elegimos los hiperparámetros de cada modelo.
 
-Además, mostramos el Kappa, que mide el acuerdo entre las predicciones y los valores reales ajustado por el azar, y el F1 de la clase "Not.improve", que combina su precisión y su sensibilidad.
+Además, mostramos el Kappa, que mide el acuerdo entre las predicciones y los valores reales descontando el que se esperaría por azar (0 equivale al azar y 1 a un acuerdo perfecto), y el F1 de la clase "Not.improve", que combina su precisión y su sensibilidad.
 Calculamos todas estas métricas con una función propia, `music_effects_summary`.
 
 Como método de validación usamos validación cruzada de 10 particiones repetida 3 veces sobre el conjunto de entrenamiento.
 Generamos las particiones una sola vez y se las pasamos a todos los modelos, para que todos se evalúen exactamente sobre los mismos datos y la comparación sea justa.
 Con esas particiones definimos dos configuraciones: `ctrl_up`, que aplica el up-sampling dentro de cada partición y usamos para todos los modelos salvo ZeroR, y `ctrl_none`, sin up-sampling, que usamos solo para ZeroR.
 El conjunto de test solo se usa al final, para la evaluación definitiva.
+
+Para evitar fugas de información, todo el preprocesamiento que aprende de los datos se ajusta dentro de cada partición, solo con su parte de entrenamiento.
+Es el caso de la imputación de los valores ausentes, que hacemos con la mediana (opción `medianImpute` de `train`), y del centrado y escalado en kNN.
+Usamos la mediana en lugar de `bagImpute` porque es mucho más rápida y hay que repetirla en cada partición de cada modelo.
 
 ```{r}
 x_train = music_train[, setdiff(names(music_train), "Music.effects")]
@@ -964,7 +987,7 @@ A diferencia de ZeroR, lo entrenamos con up-sampling, ya que sin él casi cualqu
 
 ```{r}
 set.seed(42)
-model_oner = train(x_train, y_train, method = oner_model,
+model_oner = train(x_train, y_train, method = oner_model, preProcess = "medianImpute",
                    trControl = ctrl_up, metric = "BalancedAccuracy")
 
 model_oner$results %>%
@@ -990,15 +1013,15 @@ cat("\nTasa de error en entrenamiento de los 10 mejores atributos:\n")
 print(round(head(model_oner$finalModel$errors, 10), 3))
 ```
 
-La regla elegida usa `While.working`: si la persona escucha música mientras trabaja, predice "Improve" y, si no, "Not.improve".
-`Exploratory` empata con él (0,418), y se elige `While.working` porque el modelo se queda con el primero de los empatados en el orden de las columnas.
+La regla elegida usa `Instrumentalist`: si la persona toca un instrumento, predice "Improve" y, si no, "Not.improve".
+`Exploratory` (0,418) y `While.working` (0,419) tienen prácticamente el mismo error, así que la elección entre ellos depende de muy pocos ejemplos.
 
 Los diez mejores atributos tienen errores muy parecidos (entre 0,42 y 0,44), apenas por debajo del 0,5 de una regla al azar.
-Esto nos indica que ningún atributo por separado sicrimina bien entre las dos clases.
+Esto nos indica que ningún atributo por separado discrimina bien entre las dos clases.
 
 #### kNN
 
-La técnica kNN clasifica cada ejemplo según la clase mayoritaria entre sus k vecinos más cercanos del conjunto de entrenamiento.
+La técnica kNN clasifica cada ejemplo según la clase mayoritaria entre sus k vecinos más cercanos del conjunto de entrenamiento, según la distancia euclídea.
 Primero realizaremos un estudio para seleccionar el valor de k.
 
 Como kNN se basa en distancias, antes de entrenarlo tenemos que preprocesar los datos, eliminando variables sin varianza (opción `zv`), centrando y escalando.
@@ -1012,7 +1035,7 @@ Esto supone entrenar 26 modelos en cada una de las 30 particiones de la validaci
 ```{r}
 set.seed(42)
 model_knn = train(x_train, y_train, method = "knn",
-                  preProcess = c("zv", "center", "scale"),
+                  preProcess = c("medianImpute", "zv", "center", "scale"),
                   tuneGrid = data.frame(k = seq(1, 51, 2)),
                   trControl = ctrl_up, metric = "BalancedAccuracy")
 
@@ -1021,8 +1044,8 @@ plot(model_knn)
 
 Como se puede apreciar en la gráfica, con pocos vecinos la balanced accuracy se encuentra alrededor de 0,5, igual que ZeroR, porque el modelo depende demasiado de ejemplos concretos del entrenamiento.
 
-A medida que aumenta k, la balanced accuracy sube hasta alcanzar su máximo en k = 33 (alrededor de 0,59).
-El máximo en k = 33 sobresale respecto a sus vecinos (k = 31 y k = 35), así que puede deberse en parte al azar de las particiones, aunque todos los valores entre 33 y 49 se mueven entre 0,56 y 0,59.
+A medida que aumenta k, la balanced accuracy sube hasta alcanzar su máximo en k = 37 (alrededor de 0,58).
+El valor en k = 33 es casi idéntico, y todos los valores entre 33 y 49 se mueven entre 0,57 y 0,58, por lo que la elección exacta de k apenas influye en el resultado.
 `train` elige automáticamente la k con mayor balanced accuracy y reentrena el modelo final con ella sobre todo el conjunto de entrenamiento, que es el que usaremos en la comparación y en el test.
 
 Sus métricas en validación cruzada son las siguientes:
@@ -1037,10 +1060,10 @@ model_knn$results %>%
   round(3)
 ```
 
-Con k = 33, kNN obtiene una balanced accuracy de 0,592, frente al 0,526 de OneR y el 0,5 de ZeroR.
-Mejora también la sensibilidad (0,657 frente a 0,593), la especificidad (0,526 frente a 0,458), el kappa (0,138 frente a 0,040) y el F1 (0,432 frente a 0,369).
+Con k = 37, kNN obtiene una balanced accuracy de 0,584, frente al 0,526 de OneR y el 0,5 de ZeroR.
+Mejora también la sensibilidad (0,668 frente a 0,593), la especificidad (0,500 frente a 0,458), el kappa (0,123 frente a 0,040) y el F1 (0,427 frente a 0,369).
 
-Aun así, la mejora en balanced accuracy sobre OneR (0,066) es parecida a la desviación típica entre particiones (0,073), por lo que no podemos considerarla una gran mejora.
+Aun así, la mejora en balanced accuracy sobre OneR (0,058) es menor que la desviación típica entre particiones (0,075), por lo que no podemos considerarla una gran mejora.
 
 #### Naive Bayes
 
@@ -1049,7 +1072,7 @@ Como todas nuestras variables son numéricas tras la codificación, la implement
 
 ```{r}
 set.seed(42)
-model_nb = train(x_train, y_train, method = nb_model,
+model_nb = train(x_train, y_train, method = nb_model, preProcess = "medianImpute",
                  trControl = ctrl_up, metric = "BalancedAccuracy")
 
 model_nb$results %>%
@@ -1081,12 +1104,12 @@ En ambos casos, ajustamos el parámetro de complejidad `cp`, encargado de contro
 cp_grid = data.frame(cp = c(0, 0.0025, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.075, 0.1))
 
 set.seed(42)
-model_gini = train(x_train, y_train, method = "rpart",
+model_gini = train(x_train, y_train, method = "rpart", preProcess = "medianImpute",
                    tuneGrid = cp_grid,
                    trControl = ctrl_up, metric = "BalancedAccuracy")
 
 set.seed(42)
-model_entropy = train(x_train, y_train, method = "rpart",
+model_entropy = train(x_train, y_train, method = "rpart", preProcess = "medianImpute",
                       parms = list(split = "information"),
                       tuneGrid = cp_grid,
                       trControl = ctrl_up, metric = "BalancedAccuracy")
@@ -1097,7 +1120,7 @@ plot(model_entropy, main = "Entropía")
 
 Podemos observar en las gráficas que la balanced accuracy varía poco con los cambios en `cp` para ambos casos.
 Todos los valores representados se encuentran entre 0,51 y 0,54.
-El árbol de Gini alcanza su máximo con un `cp` de 0,01, y el de entropía tiene dos picos prácticamente iguales, en 0,01 y 0,02, y se queda con 0,02.
+El árbol de Gini alcanza su máximo con un `cp` de 0,01, y el de entropía, con 0,02.
 
 Vemos las métricas de ambos árboles:
 
@@ -1113,9 +1136,9 @@ best_metrics = function(model) {
 rbind(Gini = best_metrics(model_gini), "Entropía" = best_metrics(model_entropy))
 ```
 
-Los dos árboles obtienen la misma balanced accuracy (0,538), algo por encima de OneR (0,526) y claramente por debajo de kNN (0,592).
-A diferencia de kNN y Naive Bayes, su especificidad (0,646 y 0,607) es mayor que su sensibilidad (0,429 y 0,470), es decir, aciertan más con las personas a las que la música les mejora que con las demás.
-Su kappa (0,064 y 0,065) también es bajo, lo que indica que apenas mejoran a una clasificación al azar.
+Los dos árboles obtienen una balanced accuracy muy similar (0,537 el de Gini y 0,544 el de entropía), algo por encima de OneR (0,526) y por debajo de kNN (0,584).
+A diferencia de kNN y Naive Bayes, su especificidad (0,641 y 0,612) es mayor que su sensibilidad (0,433 y 0,476), es decir, aciertan más con las personas a las que la música les mejora que con las demás.
+Su kappa (0,063 y 0,077) también es bajo, lo que indica que apenas mejoran a una clasificación al azar.
 
 Las diferencias que observamos entre los valores de balanced accuracy para los distintos `cp` en ambos árboles son menores que la desviación típica entre particiones que obtenemos de la tabla superior, por lo que la elección de `cp` apenas influye en el resultado.
 
@@ -1129,10 +1152,10 @@ rpart.plot::rpart.plot(model_entropy$finalModel, type = 2, extra = 104,
                        box.palette = "BuOr", tweak = 1.1)
 ```
 
-Podemos observar que la primera división usa `While.working`, el mismo atributo que eligió OneR.
-Entre quienes no escuchan música mientras trabajan predomina "Not.improve" (66 %), salvo un grupo con insomnio entre 3,3 y 9,5.
-Por otro lado, para las personas que sí escuchan música mientras trabajan, el árbol discrimina usando la frecuencia de escucha de Lofi, los niveles de insomnio y ansiedad, BPM y las horas de escucha.
-Algunas hojas reúnen muy pocos ejemplos (1–3 %), por lo que sus proporciones tan altas (por ejemplo, 1,00 o 0,95) no son fiables.
+Podemos observar que la primera división usa `While.working`, uno de los tres atributos que prácticamente empataban como mejores en OneR.
+Entre quienes no escuchan música mientras trabajan predomina "Not.improve" (65 %), salvo un grupo con insomnio entre 3,3 y 9,5.
+Por otro lado, para las personas que sí escuchan música mientras trabajan, el árbol discrimina usando la frecuencia de escucha de Lofi, Latin y Jazz, el nivel de insomnio y si toca un instrumento.
+Algunas hojas reúnen muy pocos ejemplos (1–3 %), por lo que sus proporciones tan altas (por ejemplo, 0,91 o 0,95) no son fiables.
 En las hojas de "Not.improve", además, parte de esos ejemplos pueden ser copias de una misma persona generadas por el up-sampling.
 
 Por último, mostramos la importancia de las variables según el árbol:
@@ -1142,8 +1165,8 @@ plot(varImp(model_entropy), top = 15)
 ```
 
 Al calcular la importancia de cada variable no solo se tienen en cuenta las divisiones que aparecen en el árbol final, sino también las divisiones alternativas que considera y evalúa `rpart` en cada nodo.
-Por eso tanto `Instrumentalist` como `Exploratory` aparecen entre las variables más importantes, aunque no estén representadas en el árbol.
-Esto se debe probablemente a que, como vimos en OneR, dividen los datos casi igual de bien que `While.working`.
+Por eso aparecen entre las variables más importantes algunas que no están en el árbol, como la frecuencia de escucha de R&B, el BPM o el nivel de TOC.
+Esto indica que varios atributos dividen los datos casi igual de bien, como ya vimos en OneR.
 
 #### Comparación de los modelos
 
@@ -1196,41 +1219,104 @@ music_test_results = evaluate_on_test(music_models, x_test, y_test)
 music_test_results %>% arrange(desc(BalancedAccuracy))
 ```
 
-En el conjunto de test, el orden de los modelos cambia casi por completo.
-OneR es el mejor, con una balanced accuracy de 0,656 y un kappa de 0,336, y es el único que supera claramente a ZeroR.
-Naive Bayes (0,506) y el árbol de Gini (0,499) se quedan prácticamente en 0,5, y el árbol de entropía (0,458) y kNN (0,424) quedan por debajo y con kappa negativo, es decir, peor que una clasificación al azar.
-Así, kNN, que era el mejor en validación cruzada, es el peor en test.
+En el conjunto de test, ningún modelo supera claramente a ZeroR.
+El mejor es el árbol de Gini, con una balanced accuracy de solo 0,521 y un kappa de 0,035, seguido de OneR (0,508) y Naive Bayes (0,501).
+Por debajo de 0,5 quedan kNN (0,474) y el árbol de entropía (0,426), ambos con kappa negativo, es decir, peor que una clasificación al azar.
+Así, la ventaja que tenía kNN en validación cruzada no se mantiene con datos nuevos.
 
 Como vimos, el conjunto de test solo tiene 37 ejemplos de "Not.improve", así que cada acierto o fallo en esa clase cambia la sensibilidad bastante.
-El 0,656 de OneR está cerca de su mejor partición en validación cruzada (0,667), pero el 0,424 de kNN queda incluso por debajo de su peor partición (0,439), así que su caída en test es mayor de lo que cabría esperar solo por la variabilidad que vimos en validación cruzada.
+De hecho, todos los resultados de test están dentro del rango que cada modelo obtuvo en las particiones de la validación cruzada, por lo que son compatibles con la variabilidad que ya habíamos observado.
 En conjunto, ningún modelo supera de forma consistente a los modelos base en las dos evaluaciones.
 
-#### Conclusiones
+#### Selección de atributos
+
+Muchos de los 44 atributos aportan poca información, así que estudiamos si los modelos mejoran al quedarnos solo con los más relevantes.
+Usamos solo el conjunto de entrenamiento y combinamos dos técnicas.
+
+##### Filtro
+
+Los filtros puntúan cada atributo por separado, sin entrenar ningún modelo.
+Aplicamos el contraste de Kruskal-Wallis, que no supone normalidad y comprueba si la distribución de un atributo cambia entre las dos clases.
+Como hacemos 44 contrastes, ajustamos los p-valores con el método de Benjamini-Hochberg (1995) para controlar los falsos positivos.
+
+```{r}
+p_values = filter_p_values(x_train, y_train)
+p_adjusted = p.adjust(p_values, method = "BH")
+
+data.frame(p_valor = p_values, p_ajustado = p_adjusted) %>%
+  head(15) %>%
+  round(4)
+
+cat("Atributos con p ajustado < 0,05:", sum(p_adjusted <0.05), "de", length(p_values), "\n")
+```
+
+Solo 8 de los 44 atributos presentan diferencias significativas: `Exploratory`, la frecuencia de escucha de R&B, `While.working`, tener Rock como género favorito, `Instrumentalist`, la frecuencia de escucha de Lofi, `Composer` y `Anxiety`.
+`Instrumentalist`, `Exploratory` y `While.working` son también los tres atributos con menor error en OneR.
+
+##### Wrapper
+
+Los wrappers eligen los atributos según el rendimiento de un modelo.
+Usamos RFE (*Recursive Feature Elimination*) con Naive Bayes, ya que su balanced accuracy con todos los atributos era casi la de ZeroR y es un modelo sensible a los atributos irrelevantes.
+En cada partición, RFE ordena los atributos con el filtro anterior, entrena el modelo con los mejores y prueba distintas cantidades.
+Es, por tanto, una combinación de ambos enfoques: el filtro decide el orden de los atributos y el rendimiento del modelo, cuántos se usan.
+Al repetir la imputación y la selección dentro de cada partición, los datos de validación no influyen en qué atributos se eligen.
+
+```{r}
+set.seed(42)
+rfe_nb = rfe(x_train, y_train,
+              sizes = c(1:10, 15, 20, 30),
+              metric = "BalancedAccuracy", maximize = TRUE,
+              rfeControl = rfeControl(functions = nb_rfe_functions,
+                                      method = "repeatedcv", index = cv_index))
+
+plot(rfe_nb, type = c("g", "o"))
+
+rfe_nb$results %>%
+  filter(Variables %in% c(rfe_nb$optsize, ncol(x_train))) %>%
+  select(Variables, Accuracy, Kappa, Sens, Spec, BalancedAccuracy, F1, BalancedAccuracySD) %>%
+  round(3)
+
+predictors(rfe_nb)
+```
+
+El mejor resultado se obtiene con 15 atributos: la balanced accuracy sube de 0,519 a 0,592, al nivel de kNN (0,584), el mejor modelo en validación cruzada.
+Además, el modelo es más equilibrado, ya que la especificidad pasa de 0,151 a 0,511 (deja de clasificar a casi todas las personas como "Not.improve").
+Con 30 atributos o más, el rendimiento vuelve a caer a 0,52.
+
+Por último, comprobamos si la mejora se mantiene en el conjunto de test:
+
+```{r}
+evaluate_on_test(list("NB con todos" = model_nb, "NB con selección" = rfe_nb), x_test, y_test)
+```
+
+En test, la mejora no se mantiene: la balanced accuracy es de 0,474, inferior a la del modelo con todos los atributos (0,501) y a la de ZeroR (0,5).
+La selección corrige el sesgo hacia "Not.improve", pero no consigue que el modelo generalice, igual que ocurría con kNN.
+Esto refuerza la idea de que la limitación está en la poca información que contienen los atributos, y no solo en que haya demasiados.
+
+#### Conclusiones del problema 1
 
 Con los atributos de este dataset no hemos conseguido predecir de forma fiable si una persona percibe que la música mejora su salud mental.
-Aunque kNN es el mejor modelo en validación cruzada (0,592 de balanced accuracy), es el peor en test (0,424).
-Por otro lado, OneR, con una sola regla, es el mejor en test (0,656).
-Que el orden de los modelos cambie tanto entre las dos evaluaciones indica que la relación entre los atributos y el efecto percibido de la música es débil, ya que con tan poca información pequeños cambios en los ejemplos cambian mucho qué modelo funciona mejor.
+En validación cruzada el mejor modelo es kNN (0,584 de balanced accuracy), pero en test baja a 0,474, por debajo de ZeroR.
+El mejor en test es el árbol de Gini, con solo 0,521, prácticamente lo mismo que predecir siempre la clase mayoritaria.
+Que las pequeñas ventajas de la validación cruzada desaparezcan en test indica que la relación entre los atributos y el efecto percibido de la música es débil: con tan poca información, pequeños cambios en los ejemplos cambian mucho qué modelo funciona mejor.
 
 Los modelos también se diferencian en qué clase favorecen.
-En validación cruzada, Naive Bayes clasifica casi todo como "Not.improve" (sensibilidad de 0,882 y especificidad de 0,149), los árboles aciertan más con "Improve" (especificidad de 0,646 y 0,607) y kNN es el único con sensibilidad y especificidad por encima de 0,5 a la vez (0,657 y 0,526).
+En validación cruzada, Naive Bayes clasifica casi todo como "Not.improve" (sensibilidad de 0,882 y especificidad de 0,149), los árboles aciertan más con "Improve" (especificidad de 0,641 y 0,612) y kNN es el más equilibrado, con una sensibilidad de 0,668 y una especificidad de 0,500.
 
 Del estudio de OneR, podemos concluir que los atributos por separado tampoco discriminan bien entre las dos clases, ya que todos tienen una tasa de error cercana a la de una regla al azar.
-Aun así, el atributo `While.working` se repite, ya que es la regla que elige OneR y la primera división del árbol de entropía.
-Además, en ambos modelos quienes escuchan música mientras trabajan perciben con más frecuencia que les mejora.
+Aun así, tres atributos se repiten en los distintos análisis: `While.working`, `Exploratory` e `Instrumentalist`, que son los de menor error en OneR y también resultan significativos en el filtro.
+En concreto, según el árbol y OneR, respectivamente, las personas que escuchan música mientras trabajan y las que tocan un instrumento perciben con más frecuencia que la música les mejora.
 
 Los resultados que hemos obtenido están condicionados por las limitaciones de los datos que comentamos al principio.
 La muestra es joven y procede sobre todo de redes sociales, y tanto el efecto percibido de la música como los niveles de los trastornos son autoinformados.
 Además, solo una de cada cuatro personas no percibe una mejora, por lo que hay pocos ejemplos de "Not.improve" de los que aprender.
-Para mejorar los resultados, sería necesario contar con más respuestas de personas que no perciben una mejora, y convendría probar a seleccionar atributos, ya que muchos aportan muy poca información y en modelos como kNN pueden empeorar el resultado.
+La selección de atributos mejora Naive Bayes en validación cruzada (de 0,519 a 0,592), pero no en test (0,474), por lo que reducir el número de atributos no es suficiente. Para mejorar los resultados, sería necesario contar con más respuestas de personas que no perciben una mejora y con atributos más relacionados con el efecto percibido.
 
-### Estudio comparativo entre regresión y clasificación
+### Problema 2: niveles de los trastornos, regresión frente a clasificación
 
-A continuación se realizará un estudio comparativo entre dos conjuntos de modelos predictivos, que predicen las distintas métricas de salud mental (ansiedad, depresión, insomnio, TOC).
+En este problema comparamos dos técnicas para predecir las distintas métricas de salud mental, es decir, los niveles de ansiedad, depresión, insomnio y TOC:
 
-Se compararán así dos técnicas:
-
--   **Clasificación mediante kNN** categorizando previamente las métricas (al ser éstas números enteros entre 0 y 10, se interpretará cada valor como una clase).
+-   **Clasificación mediante kNN** categorizando previamente las métricas (al ser éstas números enteros entre 0 y 10, se interpreta cada valor como una clase).
 
 -   **Regresión lineal multivariable** trabajando directamente sobre los valores de las métricas.
 
@@ -1238,23 +1324,30 @@ Hemos elegido kNN como clasificador debido a que es un modelo que trata de forma
 Además, no supone ninguna forma concreta en la relación entre los atributos y el objetivo, lo que hace que sea un buen contraste respecto a la regresión lineal, que asume una relación lineal.
 Como kNN se basa en distancias, estandarizaremos los atributos antes de entrenarlo.
 
+Evaluamos los modelos con estas métricas:
+
+-   ***Accuracy***: proporción de personas cuyo nivel exacto se acierta.
+-   **MAE** (error absoluto medio): número medio de puntos en los que se equivoca la predicción.
+-   **RMSE** (raíz del error cuadrático medio): similar al MAE, pero penaliza más los errores grandes.
+-   **R²**: proporción de la variabilidad del nivel que explica la regresión (0 si no explica nada y 1 si la explica por completo).
+
 ```{r}
 source("scripts/regression.R")
 ```
 
 #### Estudio de los valores de las métricas {#valores-metricas}
 
-Para comenzar, estudiaremos los posibles valores de las métricas, así como la proporción de muestras de cada uno de ellos.
+Para comenzar, estudiamos los posibles valores de las métricas, así como la proporción de muestras de cada uno de ellos.
 
 ```{r}
-musicmh_regr <- musicmh |> remove_na_target_rows_classification()
+musicmh_regr <- musicmh_sin_imputar |> remove_na_target_rows_classification()
 musicmh_regr |> regression_count_levels()
 ```
 
 Como podemos observar, los distintos valores de cada métrica exhiben proporciones dispares.
 Además, dada la cantidad de posibles valores, la cantidad de muestras para cada uno de ellos es relativamente reducida.
 
-De esta manera, emplearemos K-Folds para el entrenamiento y evaluación de los distintos modelos, puesto que, pese a que el número de muestras de cada valor es suficiente para no requerir el uso de Leave-One-Out Cross-Validation (LOOCV), tampoco es lo suficientemente elevado para dividir el conjunto de datos entre entrenamiento y evaluación.
+A diferencia del primer problema, aquí no reservamos un conjunto de test. Con 11 niveles posibles, un 20% de los datos dejaría muy pocos ejemplos de algunos de ellos (por ejemplo, unos 3 con nivel 9 de TOC) y la evaluación sería poco fiable. En su lugar, usamos validación cruzada de 10 particiones (K-Folds), en la que todos los ejemplos sirven tanto para entrenar como para evaluar. Como contrapartida, el valor de k se elige con las mismas particiones con las que se evalúa, por lo que los resultados de kNN pueden ser ligeramente optimistas.
 
 También comprobamos que cada métrica presenta al menos un valor en un nivel fraccional:
 
@@ -1266,18 +1359,19 @@ También comprobamos que cada métrica presenta al menos un valor en un nivel fr
 
 -   **TOC**: 1 registro en 5.5 y 1 registro en 8.5
 
-Por ende, al no tratarse de cantidades significativas, se redondean al entero más cercano.
+Por ende, al no tratarse de cantidades significativas, las redondeamos al entero más cercano.
+En los valores terminados en .5, la función `round` de R elige el entero par, por lo que 7.5 y 8.5 pasan a 8, 3.5 a 4 y 5.5 a 6.
 
 ```{r}
 musicmh_regr <- musicmh_regr |> regression_round_levels()
 musicmh_regr |> regression_count_levels()
 ```
 
-Teniendo los valores de las métricas discretizados, pasaremos a un estudio de la correlación de los atributos del dataset.
+Teniendo los valores de las métricas discretizados, pasamos al estudio de la correlación de los atributos del dataset.
 
 #### Estudio de la correlación de los atributos
 
-De cara a seleccionar los atributos a utilizar como variables predictoras en la regresión, realizaremos un estudio de su correlación con respecto a cada variable objetivo:
+De cara a seleccionar los atributos a utilizar como variables predictoras en la regresión, estudiamos su correlación con respecto a cada variable objetivo:
 
 ```{r}
 musicmh_regr |> regression_get_cor(0.25)
@@ -1300,19 +1394,22 @@ Para preservar la independencia de las variables en la regresión, eliminamos un
 musicmh_regr <- musicmh_regr |> select(!matches("Fav_genreLatin"))
 ```
 
-#### Estandarización de los atributos
+#### Preparación de los datos de cada modelo
 
-Como último paso antes de realizar la regresión, generamos una variante del dataset para el entrenamiento de cada modelo (es decir, una en la que la variable objetivo es "Anxiety", otra en la que es "Depression", etc.) y estandarizamos los valores de las variables predictoras, empleando la opción "zv" para eliminar aquellas con varianza nula.
-Finalmente, generamos una variante de cada dataset en la que la variable objetivo es convertida a un factor, para su uso en clasificación:
+Como último paso antes de realizar la regresión, generamos una variante del dataset para el entrenamiento de cada modelo (es decir, una en la que la variable objetivo es "Anxiety", otra en la que es "Depression", etc.).
+Además, generamos una variante de cada dataset en la que la variable objetivo es convertida a un factor, para su uso en clasificación.
+
+La imputación de los valores ausentes con la mediana, la eliminación de variables con varianza nula y la estandarización no las hacemos aquí, sino dentro de cada partición de la validación cruzada (argumento `preProcess` de `train`).
+Si las calculáramos con todo el dataset, los datos de evaluación influirían en el entrenamiento:
 
 ```{r}
-musicmh_regr_anxiety <- musicmh_regr |> select(!matches("Depression") & !matches("Insomnia") & !matches("OCD")) |> regression_standardize_except("Anxiety")
+musicmh_regr_anxiety <- musicmh_regr |> select(!matches("Depression") & !matches("Insomnia") & !matches("OCD"))
 
-musicmh_regr_depression <- musicmh_regr |> select(!matches("Anxiety") & !matches("Insomnia") & !matches("OCD")) |> regression_standardize_except("Depression")
+musicmh_regr_depression <- musicmh_regr |> select(!matches("Anxiety") & !matches("Insomnia") & !matches("OCD"))
 
-musicmh_regr_ocd <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("Insomnia")) |> regression_standardize_except("OCD")
+musicmh_regr_ocd <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("Insomnia"))
 
-musicmh_regr_insomnia <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("OCD")) |> regression_standardize_except("Insomnia")
+musicmh_regr_insomnia <- musicmh_regr |> select(!matches("Anxiety") & !matches("Depression") & !matches("OCD"))
 
 musicmh_knn_anxiety <- musicmh_regr_anxiety |> mutate(Anxiety = make.names(factor(Anxiety)))
 musicmh_knn_depression <- musicmh_regr_depression |> mutate(Depression = make.names(factor(Depression)))
@@ -1322,11 +1419,11 @@ musicmh_knn_insomnia <- musicmh_regr_insomnia |> mutate(Insomnia = make.names(fa
 
 #### Construcción de modelos de regresión
 
-A continuación, crearemos un modelo de regresión para cada métrica de salud mental, empleando una regresión multivariable en la que todos los atributos del dataset (salvo los otros trastornos) se emplearán como variables predictoras.
+A continuación, creamos un modelo de regresión para cada métrica de salud mental, empleando una regresión multivariable en la que todos los atributos del dataset (salvo los otros trastornos) se emplean como variables predictoras. Excluimos los otros trastornos porque queremos saber hasta qué punto los hábitos de escucha, y no otros síntomas, permiten estimar cada nivel. Sí mantenemos `Music.effects`, ya que describe la relación de la persona con la música. Su influencia es mínima: su correlación con los trastornos no llega a 0,1 y, al quitarla, el MAE cambia menos de 0,01.
 
-Como se explicó anteriormente, se entrenarán los modelos mediante el procedimiento K-Folds.
+Como explicamos anteriormente, entrenamos los modelos mediante el procedimiento K-Folds.
 
-```{r}
+```{r warning=FALSE}
 set.seed(42)
 num_folds = 10
 
@@ -1343,13 +1440,15 @@ lm_ocd <- lms[[3]]
 lm_insomnia <- lms[[4]]
 ```
 
+Ocultamos un aviso de colinealidad que aparece en algunas particiones. Solo dos personas tienen Latin como género favorito y, cuando ninguna de ellas está en el conjunto de entrenamiento, las columnas del resto de géneros vuelven a ser dependientes entre sí. En ese caso, `lm` descarta automáticamente la columna sobrante.
+
 #### Construcción de modelos de clasificación (kNN)
 
-A continuación, realizaremos un proceso similar para crear un modelo de clasificación (empleando la técnica kNN) para cada métrica de salud mental.
-De nuevo, se empleará K-Folds para el entrenamiento.
-Adicionalmente, se probarán todos los valores del número de vecinos (k) entre 2 y 40, de cara a determinar cuál funciona mejor en cada caso.
+A continuación, realizamos un proceso similar para crear un modelo de clasificación (empleando la técnica kNN) para cada métrica de salud mental.
+De nuevo, empleamos K-Folds para el entrenamiento.
+Adicionalmente, probamos todos los valores del número de vecinos (k) entre 2 y 40, de cara a determinar cuál funciona mejor en cada caso.
 
-```{r}
+```{r warning=FALSE}
 set.seed(42)
 num_folds = 10
 tune_grid = data.frame(k = seq(2, 40))
@@ -1368,23 +1467,27 @@ knn_ocd <- knns[[3]]
 knn_insomnia <- knns[[4]]
 ```
 
-A continuación, representamos gráficamente los distintos valores de la métrica de precisión en función del valor de k para comprobar su evolución:
+Ocultamos también los avisos sobre métricas ausentes: cuando un modelo no predice nunca alguno de los 11 niveles, su precisión y su F1 no se pueden calcular. Según la versión de caret, la media de esas métricas aparece como ausente o se calcula solo con los niveles restantes. Esto no afecta a la Accuracy, que es la métrica con la que elegimos k.
 
-```{r}
-sprintf("Anxiety model: best k = %i", knn_anxiety$bestTune$k)
-sprintf("Depression model: best k = %i", knn_depression$bestTune$k)
-sprintf("OCD model: best k = %i", knn_ocd$bestTune$k)
-sprintf("Insomnia model: best k = %i", knn_insomnia$bestTune$k)
+A continuación, representamos gráficamente los distintos valores de la Accuracy en función del valor de k para comprobar su evolución:
 
-knn_anxiety |> ggplot()
-knn_depression |> ggplot()
-knn_ocd |> ggplot()
-knn_insomnia |> ggplot()
+```{r warning=FALSE}
+sprintf("Ansiedad: mejor k = %i", knn_anxiety$bestTune$k)
+sprintf("Depresión: mejor k = %i", knn_depression$bestTune$k)
+sprintf("TOC: mejor k = %i", knn_ocd$bestTune$k)
+sprintf("Insomnio: mejor k = %i", knn_insomnia$bestTune$k)
+
+ggplot(knn_anxiety) + labs(title = "Ansiedad", x = "Número de vecinos (k)", y = "Accuracy")
+ggplot(knn_depression) + labs(title = "Depresión", x = "Número de vecinos (k)", y = "Accuracy")
+ggplot(knn_ocd) + labs(title = "TOC", x = "Número de vecinos (k)", y = "Accuracy")
+ggplot(knn_insomnia) + labs(title = "Insomnio", x = "Número de vecinos (k)", y = "Accuracy")
 ```
+
+En el insomnio, el mejor valor de k es 40, el máximo probado, y en el TOC y la depresión también se eligen valores altos (35 y 39). Al aumentar k, el modelo tiende a predecir los niveles más frecuentes: en el TOC, donde un tercio de las personas tiene nivel 0, predice ese nivel en el 97 % de los casos, y en el insomnio, en el 52 %. Es decir, los modelos mejoran porque se acercan a predecir la clase mayoritaria, no porque aprendan mejor la relación con los hábitos de escucha, por lo que no ampliamos el rango de k.
 
 #### Estudio comparativo
 
-En primer lugar, mostramos los resultados obtenidos por los modelos de regresión:
+En primer lugar, mostramos los resultados obtenidos por los modelos de regresión (en orden: ansiedad, depresión, TOC e insomnio):
 
 ```{r}
 as.data.frame(lm_anxiety$results)
@@ -1395,7 +1498,7 @@ as.data.frame(lm_insomnia$results)
 
 Observamos que, en general, se obtienen valores bastante bajos del R² (muy cercanos a 0) y bastante altos en las métricas de error (estando el RMSE en el entorno de 3), con lo que constatamos que los modelos construidos no son una buena opción para estas tareas predictivas.
 
-Realizamos el mismo proceso para los de los modelos basados en kNN:
+Realizamos el mismo proceso con los modelos basados en kNN, en el mismo orden:
 
 ```{r}
 as.data.frame(knn_anxiety$results |> filter(k == knn_anxiety$bestTune$k))
@@ -1404,7 +1507,7 @@ as.data.frame(knn_ocd$results |> filter(k == knn_ocd$bestTune$k))
 as.data.frame(knn_insomnia$results |> filter(k == knn_insomnia$bestTune$k))
 ```
 
-Observamos que la *Accuracy* está en el entorno del 15% salvo en el modelo del TOC, en el cual supera el 30%, con lo que los modelos basados en kNN tampoco constituirían una buena solución para la tarea que nos atañe.
+Observamos que la *Accuracy* está entre el 14% y el 19% salvo en el modelo del TOC, en el cual supera el 30%, con lo que los modelos basados en kNN tampoco constituirían una buena solución para la tarea que nos atañe.
 Además, vemos que el área bajo la curva ROC (AUC) está en el entorno del 50%, lo cual indica que estos modelos no distinguen las clases mejor que el azar.
 
 Para poder realizar un análisis comparativo, discretizamos las predicciones realizadas por los modelos de regresión mediante un redondeo, de tal manera que podamos medir el rendimiento de ambos tipos de modelos mediante las mismas métricas.
@@ -1439,9 +1542,9 @@ accuracy <- data.frame(
 accuracy
 ```
 
-Podemos constatar así que los modelos basados en kNN obtienen mejores valores de la métrica en comparación con los regresores lineales, pese a que ninguno de los modelos construidos presentan un buen funcionamiento.
+Podemos constatar así que los modelos basados en kNN obtienen mejores valores de la métrica en comparación con los regresores lineales, pese a que ninguno de los modelos construidos presenta un buen funcionamiento.
 
-Sin embargo, la *Accuracy* solo cuenta si se acierta el nivel exacto, y trata igual un error de1 punto que uno de 8.
+Sin embargo, la *Accuracy* solo cuenta si se acierta el nivel exacto, y trata igual un error de 1 punto que uno de 8.
 Como los niveles de los trastornos forman una escala ordenada, también nos interesa cuánto se aleja la predicción del valor real.
 Para ello calculamos el error absoluto medio (MAE) de ambos enfoques: en la regresión usamos las predicciones sin redondear, y en kNN interpretamos la clase predicha como su nivel numérico.
 
@@ -1460,9 +1563,9 @@ Con esta métrica el resultado se invierte: la regresión obtiene un MAE menor q
 kNN acierta más veces el nivel exacto, pero cuando falla se aleja más del valor real.
 La regresión, en cambio, tiende a predecir valores intermedios de la escala, por lo que rara vez acierta el nivel exacto pero se queda más cerca de media.
 
-#### Comparación con línea base ZeroR
+#### Comparación con las líneas base
 
-A continuación, compararemos los modelos construidos con la línea base ZeroR, la cual sencillamente predice la clase mayoritaria entre los ejemplos contenidos en el dataset.
+A continuación, comparamos los modelos construidos con la línea base ZeroR, la cual sencillamente predice la clase mayoritaria entre los ejemplos contenidos en el dataset.
 Para ello, primero entrenamos los modelos pertinentes:
 
 Para que la comparación sea justa, evaluamos ZeroR con la misma validación cruzada de 10 particiones que el resto de modelos.
@@ -1491,7 +1594,19 @@ as.data.frame(zeror_ocd$results)
 as.data.frame(zeror_insomnia$results)
 ```
 
-Reunimos en una tabla la *Accuracy* y el MAE de los tres enfoques:
+ZeroR predice la moda, que es la mejor predicción constante para la *Accuracy*, pero no para el MAE.
+La predicción constante que minimiza el error absoluto es la mediana, así que añadimos una segunda línea base que predice siempre la mediana del conjunto de entrenamiento de cada partición:
+
+```{r}
+mae_mediana = c(
+  regression_median_mae(musicmh_regr_anxiety$Anxiety, num_folds),
+  regression_median_mae(musicmh_regr_depression$Depression, num_folds),
+  regression_median_mae(musicmh_regr_ocd$OCD, num_folds),
+  regression_median_mae(musicmh_regr_insomnia$Insomnia, num_folds)
+)
+```
+
+Reunimos en una tabla la *Accuracy* y el MAE de los modelos y de las líneas base:
 
 ```{r}
 zeror_models = list(zeror_anxiety, zeror_depression, zeror_ocd, zeror_insomnia)
@@ -1505,7 +1620,8 @@ data.frame(
   accuracy_zeror = sapply(zeror_models, function(m) regression_calc_accuracy(m$pred)),
   mae_regression = sapply(lm_models, function(m) m$results$MAE),
   mae_knn = sapply(knn_preds, regression_calc_mae),
-  mae_zeror = sapply(zeror_models, function(m) regression_calc_mae(m$pred))
+  mae_zeror = sapply(zeror_models, function(m) regression_calc_mae(m$pred)),
+  mae_mediana = mae_mediana
 ) |>
   mutate(across(where(is.double), ~ round(.x, 3)))
 ```
@@ -1522,12 +1638,12 @@ Así, en cuanto a la *Accuracy*, podemos observar que:
 
 De esta forma, si solo contamos los aciertos exactos, los modelos construidos funcionan en general peor que predecir la clase mayoritaria en todos los ejemplos.
 
-Con el MAE, en cambio, la regresión mejora a ZeroR en depresión, TOC e insomnio, y prácticamente empata en ansiedad.
-La mejora más clara es en el insomnio (2,66 frente a 3,75), ya que su valor más frecuente es el 0 y ZeroR se equivoca mucho con las personas con niveles altos.
-En el resto de trastornos la mejora es pequeña, de menos de medio punto en la escala de 0 a 10.
-kNN, por su parte, solo mejora el MAE de ZeroR de forma apreciable en el insomnio (3,16 frente a 3,75), en el TOC la diferencia es de milésimas.
+Con el MAE, la regresión parece mejorar a ZeroR, sobre todo en el insomnio (2,67 frente a 3,75).
+Sin embargo, esto se debe a que la moda es una mala referencia para esta métrica: en el insomnio el valor más frecuente es el 0, y ZeroR se equivoca mucho con las personas con niveles altos.
+Frente a la mediana, que es la línea base adecuada, la regresión solo mejora ligeramente en la depresión (2,54 frente a 2,61) y queda algo por detrás en ansiedad (2,34 frente a 2,30), TOC (2,36 frente a 2,24) e insomnio (2,67 frente a 2,65).
+kNN queda por detrás de la mediana en los cuatro trastornos.
 
-#### Conclusiones
+#### Conclusiones del problema 2
 
 A la luz de los resultados obtenidos tras este estudio comparativo, ninguno de los dos enfoques es mejor que el otro en todos los sentidos: cada uno gana con la métrica que le favorece.
 kNN acierta más veces el nivel exacto (mayor *Accuracy*), ya que trata cada nivel como una clase y predice directamente los valores más frecuentes.
@@ -1535,15 +1651,18 @@ La regresión, en cambio, comete errores más pequeños de media (menor MAE), ya
 Como los niveles de los trastornos son una escala ordenada, en la que equivocarse por 1 punto no es lo mismo que equivocarse por 8, el MAE refleja mejor la utilidad de las predicciones.
 
 Sin embargo, ninguno de los modelos construidos para la predicción ha ofrecido resultados satisfactorios.
-kNN no supera a la línea base consistente en predecir la clase mayoritaria salvo en la *Accuracy* de la depresión y el MAE del insomnio, y la regresión solo la mejora ligeramente en el MAE, con un R² cercano a 0 y errores medios de más de 2 puntos en una escala de 0 a 10.
-La causa de estos resultados es muy probablemente el conjunto de datos escogido, en el que las variables predictoras apenas están correlacionadas con los niveles de los trastornos, como vimos en el estudio de correlaciones, siendo difícil inferir patrones en base a él.
+En cuanto a los aciertos exactos, kNN solo supera a predecir la clase mayoritaria en la depresión, y la regresión, en ningún trastorno.
+En cuanto al MAE, la regresión solo mejora a predecir siempre la mediana en la depresión, y por menos de una décima. Además, su R² es cercano a 0 y sus errores medios superan los 2 puntos en una escala de 0 a 10.
+Si tuviéramos que elegir uno de los dos enfoques, la regresión sería más adecuada, porque respeta el orden de la escala y se equivoca por menos puntos, pero en la práctica apenas aporta nada frente a una predicción constante.
+Lo más probable es que esto se deba a que los atributos de la encuesta apenas están relacionados con los niveles de los trastornos, como vimos en el estudio de correlaciones.
 
 ## Aprendizaje no supervisado
 
-El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar las variables objetivo `Anxiety`, `Depression`, `Insomnia`, `OCD` y `Music.effects` para construir los grupos y mantener el entrenamiento no supervisado.
-Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada una de las enfermedades.
+El aprendizaje no supervisado agrupa las observaciones según la similitud de sus características, sin utilizar etiquetas.
+Por eso, no usamos `Anxiety`, `Depression`, `Insomnia`, `OCD` ni `Music.effects` para construir los grupos, solo para interpretarlos después.
+Nuestra finalidad es comprobar si aparecen agrupaciones naturales asociadas, a priori, a la mejora o no mejora percibida de la salud mental y a los diferentes niveles de cada uno de los trastornos.
 
-Para este estudio hemos utilizado el subconjunto limpio obtenido al eliminar las filas sin variables consideradas objetivo.
+Para este estudio hemos utilizado el dataset imputado, eliminando las 7 personas sin valor en `Music.effects`.
 Al igual que en clasificación, unificamos los casos de no mejoría en la variable `Music.effects`.
 Como K-means calcula distancias, hemos estandarizado las variables numéricas y las variables categóricas u ordinales ya codificadas para que ninguna escala domine artificialmente la agrupación.
 Los outliers numéricos relevantes ya fueron tratados en el preprocesamiento.
@@ -1567,11 +1686,12 @@ dim(musicmh_nosup)
 
 ### K-Means
 
-K-Means es un algoritmo de aprendizaje no supervisado que fija un número `k` de centros y asigna cada observación al centro más cercano según una medida de distancia.
+K-Means es un algoritmo de aprendizaje no supervisado que fija un número `k` de centros y asigna cada observación al centro más cercano según la distancia euclídea.
 Después recalcula iterativamente los centros hasta que las asignaciones convergen.
 
-Como entradas recibe el conjunto de datos, el número de clusters `k` y el criterio de convergencia.
-Para seleccionar el valor de `k` hemos explorado valores entre 2 y 40, aplicando el método del codo en función del WCSS total de cada valor y Silhouette para seleccionar el valor final de `k`.
+Para seleccionar el valor de `k` hemos explorado valores entre 2 y 40, aplicando dos criterios.
+El método del codo busca el punto a partir del cual añadir clusters apenas reduce el SSE, la suma de las distancias al cuadrado de cada persona al centro de su cluster.
+El coeficiente de silhouette (Rousseeuw, 1987) mide si cada persona está más cerca de su cluster que del más próximo: va de -1 a 1, y cuanto mayor, mejor separados están los grupos.
 Se han usado 70 inicializaciones distintas (`nstart = 70`) y se ha conservado la mejor solución, haciendo el resultado menos dependiente de la elección inicial de los centros, especialmente en casos con gran número de centros.
 
 ```{r}
@@ -1613,7 +1733,7 @@ plot(hmusic,
      sub = "Distancia euclídea; método Ward.D2")
 ```
 
-A continuación, calculamos el número de clústers con los mismos métodos usados en K-means.
+A continuación, calculamos el número de clusters con los mismos métodos usados en K-means.
 Como `hclust` no proporciona el SSE, lo calculamos a mano para cada corte del árbol.
 El silhouette máximo se alcanza en `k = 16`, el mismo valor elegido para K-means.
 
@@ -1639,7 +1759,7 @@ rect.hclust(hmusic, k = k_h)
 ### Representación con t-SNE
 
 El dataset procesado tiene 40 variables, por lo que resulta difícil representar directamente sus relaciones.
-Hemos aplicado t-SNE para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
+Hemos aplicado t-SNE (van der Maaten y Hinton, 2008) para transformar los datos a dos y tres dimensiones conservando principalmente las relaciones entre vecinos cercanos.
 Estas visualizaciones sirven para explorar la estructura local del conjunto y comparar los clusters, aunque las distancias globales y los ejes de t-SNE no tienen una interpretación directa.
 
 ```{r}
@@ -1650,7 +1770,7 @@ tsne3D = Rtsne(musicmh_nosup, dims = 3)
 
 #### K-means
 
-Representamos los clusteres resultantes tras aplicar K-means.
+Representamos los clusters resultantes tras aplicar K-means.
 
 ```{r}
 
@@ -1680,7 +1800,7 @@ plot_tsne_3d(km_tsne_df3D, "Visualización grupos K-means")
 
 #### Clustering jerárquico
 
-Representamos los clusteres resultantes para el algoritmo jerárquico hclust.
+Representamos los clusters resultantes para el algoritmo jerárquico hclust.
 
 ```{r}
 hcl_tsne_df = data.frame(
@@ -1707,12 +1827,13 @@ plot_tsne_3d(hcl_tsne_df3D,"Visualización grupos jerárquico")
 
 ### Análisis de resultados
 
-Para comparar dos particiones utilizamos el índice de Rand ajustado (ARI).
+Para comparar dos particiones utilizamos el índice de Rand ajustado o ARI (Hubert y Arabie, 1985).
 Vale 1 cuando las dos particiones son idénticas y en torno a 0 cuando coinciden lo mismo que dos particiones aleatorias, sin importar cómo se numeren los grupos.
 Lo usamos tanto para comparar K-means con el jerárquico como para comparar cada uno con las etiquetas reales.
 
 Como el ARI es muy exigente cuando el objetivo tiene 11 niveles (0-10) y los clusters no tienen por qué corresponderse con ellos uno a uno, lo completamos con un contraste que comprueba si la distribución de cada objetivo cambia entre clusters: Kruskal-Wallis para los niveles de los trastornos y chi-cuadrado para `Music.effects`.
 Un p-valor bajo (\< 0,05) indicaría que algún cluster tiene niveles distintos del resto, aunque el ARI sea bajo.
+Como hacemos varios contrastes sin corregir los p-valores, los que quedan cerca de 0,05 deben tomarse solo como un indicio.
 
 #### K-means frente a jerárquico
 
@@ -1753,7 +1874,7 @@ compare_clusters_with_targets(kmusic$cluster, hmusic_clust, targets_nosup)
 
 Mientras los clusters forman regiones bien definidas en la proyección, los valores de los objetivos aparecen mezclados por todo el espacio, sin zonas donde predomine un nivel concreto de un trastorno o un efecto de la música.
 El ARI frente a todos los objetivos es prácticamente 0, por lo que los grupos no se corresponden con ellos.
-Los contrastes solo detectan diferencias en la depresión (p-valor en torno a 0,02-0,03), lo cual es coherente con que los clusters sean los géneros favoritos: en la exploración ya vimos que el nivel medio de depresión varía ligeramente según el género favorito, siendo mayor en Lofi, Hip hop o Rock y menor en R&B o Rap.
+Los contrastes solo detectan diferencias en la depresión (p-valor en torno a 0,02-0,03), lo cual es coherente con que los clusters sean los géneros favoritos: el nivel medio de depresión varía según el género favorito, siendo mayor en Lofi (6,6), Hip hop (5,8) o Rock (5,3) y menor en R&B (3,8) o Rap (4,0), aunque algunos de estos géneros tienen muy pocos oyentes (solo 10 en el caso de Lofi).
 
 ### Clustering sin el género favorito
 
@@ -1821,7 +1942,7 @@ summarise_targets_by_cluster(kmusic_sg$cluster, targets_nosup)
 
 Los dos grupos no separan los objetivos: en ambos se mezclan todos los niveles de cada trastorno y en ambos la mayoría de personas percibe que la música mejora su salud mental, por lo que el ARI sigue siendo prácticamente 0.
 Sin embargo, el perfil de los clusters muestra que K-means ha separado a los oyentes más activos (más jóvenes, más horas de escucha, escuchan con más frecuencia casi todos los géneros, sobre todo Hip hop, Rap, R&B y Lofi, exploran música nueva y escuchan en otros idiomas) del resto.
-En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas.
+En ese grupo el porcentaje de personas que perciben una mejora es unos 10 puntos mayor (alrededor del 80 % frente al 69 %) y el nivel medio de depresión es ligeramente superior (aproximadamente medio punto), diferencias que los contrastes consideran significativas, con mucha más claridad en el efecto percibido (p = 0,001) que en la depresión (p = 0,021).
 En cambio, en los grupos del jerárquico ningún objetivo presenta diferencias significativas, por lo que esta relación depende del algoritmo utilizado.
 Es decir, existe una relación entre la intensidad de escucha y el efecto percibido de la música, pero es demasiado débil para que los grupos se correspondan con las etiquetas reales.
 
@@ -1898,7 +2019,8 @@ compare_clusters_with_targets(kmusic_pca$cluster, hmusic_pca_clust, targets_nosu
 summarise_targets_by_cluster(kmusic_pca$cluster, targets_nosup)
 ```
 
-Tras PCA el número de grupos óptimo sigue siendo 2 y el silhouette mejora ligeramente (de 0,10 a 0,12), ya que al descartar las componentes de menor varianza se elimina parte del ruido.
+Tras PCA el número de grupos óptimo sigue siendo 2 y el silhouette mejora ligeramente (de 0,10 a 0,12).
+No obstante, esta mejora no implica necesariamente mejores grupos: al trabajar con menos dimensiones las distancias son distintas, y el silhouette tiende a aumentar.
 Aun así, la partición de K-means es prácticamente la misma que sin PCA (ARI cercano a 1 entre ambas), con los mismos dos perfiles de oyentes y las mismas diferencias en los objetivos.
 El que sí cambia es el jerárquico, que ahora se parece más a K-means (ARI en torno a 0,5, frente a 0,12 sin PCA).
 Con esta partición, el jerárquico también detecta diferencias significativas en la ansiedad, la depresión y el efecto percibido, en la misma línea que K-means.
@@ -1923,10 +2045,10 @@ musicmh_clusters = remove_na_target_rows_classification(musicmh) |>
     Cluster_kmeans_pca = kmusic_pca$cluster,
     Cluster_jerarquico_pca = hmusic_pca_clust
   )
-write.csv(musicmh_clusters, "../outputs/musicmh_clusters.csv", row.names = FALSE)
+write.csv(musicmh_clusters, "../data/outputs/musicmh_clusters.csv", row.names = FALSE)
 ```
 
-### Resumen
+### Resumen de las configuraciones
 
 ```{r}
 data.frame(
@@ -1941,13 +2063,13 @@ data.frame(
   mutate(across(where(is.double), ~ round(.x, 3)))
 ```
 
-### Conclusiones
+### Conclusiones del aprendizaje no supervisado
 
 En ninguna de las tres configuraciones los grupos encontrados se corresponden con los niveles de ansiedad, depresión, insomnio o TOC ni con el efecto percibido de la música: el ARI frente a todos los objetivos es prácticamente 0.
 Con todas las variables, los clusters reproducen el género favorito, una agrupación trivial provocada por la codificación *one-hot*.
 Al eliminarlo, los datos no presentan una estructura de grupos clara (silhouette en torno a 0,1) y la mejor partición separa a los oyentes más activos del resto.
 Los oyentes más activos perciben con algo más de frecuencia que la música mejora su salud mental, pero la diferencia es pequeña.
-La reducción de dimensionalidad con PCA mejora ligeramente la compacidad de los grupos, pero no cambia la partición de K-means ni la acerca a los objetivos.
+La reducción de dimensionalidad con PCA aumenta ligeramente el silhouette, pero no cambia la partición de K-means ni la acerca a los objetivos.
 
 Este resultado es coherente con lo observado en la exploración y en el aprendizaje supervisado: los hábitos de escucha están muy poco relacionados con los niveles de los trastornos y solo débilmente con el efecto percibido, por lo que no cabe esperar que unos grupos construidos solo con ellos los separen.
 
@@ -1955,12 +2077,71 @@ Como trabajo futuro se podrían probar otros enfoques de clustering, como algori
 
 ## Conclusiones
 
-**TODO:** sección de 400 palabras como máximo que dialogue con el resumen y responda a cada uno de los objetivos planteados en la introducción.
+En este trabajo nos preguntábamos si los hábitos cotidianos de escucha de música guardan relación con la salud mental y con el efecto que las personas perciben de la música. Con los datos de esta encuesta, la respuesta es que la relación existe, pero es demasiado débil para hacer predicciones fiables.
+
+Respecto al primer objetivo, tres de cada cuatro encuestados perciben que la música mejora su salud mental, pero no hemos conseguido predecir de forma fiable quiénes son. Ningún modelo supera de forma consistente a los modelos base: las ventajas que muestran kNN y la selección de atributos en validación cruzada desaparecen en test. Aun así, algunos hábitos, como escuchar música mientras se trabaja, explorar música nueva o tocar un instrumento, sí se asocian con el efecto percibido.
+
+Respecto al segundo objetivo, tampoco es posible estimar con precisión los niveles de ansiedad, depresión, insomnio y TOC. kNN acierta más veces el nivel exacto y la regresión comete errores más pequeños, aunque se equivoca de media en más de 2 puntos en una escala de 0 a 10 y apenas mejora a predecir siempre la mediana.
+
+Respecto al tercer objetivo, los grupos de oyentes no se corresponden con los trastornos ni con el efecto percibido. Al incluir el género favorito, los grupos solo reproducen esa variable. Sin él, K-Means separa a los oyentes más activos del resto, y en ese grupo es algo mayor el porcentaje de personas que perciben una mejora (80 % frente a 69 %).
+
+Que los tres análisis coincidan refuerza la conclusión: saber qué música escucha una persona, y cuánta, dice muy poco sobre su salud mental. Esto no contradice los beneficios de la musicoterapia que citábamos en la introducción, ya que aquí no evaluamos una intervención, sino hábitos cotidianos. Además, son asociaciones, por lo que no podemos afirmar que la música cause una mejora.
+
+Estos resultados están limitados por una muestra joven, voluntaria y autoinformada, con pocas personas que no perciben mejora. Como trabajo futuro, sería interesante contar con una muestra más amplia y representativa, con cuestionarios clínicos validados y con información sobre para qué y cómo se escucha la música, además de qué se escucha.
 
 ## IA utilizada
 
-**TODO:** herramientas de IA generativa utilizadas, para qué se han usado y algunos prompts de ejemplo.
+### Herramientas
+
+Hemos utilizado Claude (Anthropic) como asistente para revisar el trabajo según la rúbrica, detectar errores en el código y revisar la ortografía y gramática de los textos. Cualquier resultado generado ha sido revisado cuidadosamente antes de que se aplicaran en el proyecto.
+
+### Ejemplos de prompts
+
+2.  "Revisa que las cifras y las conclusiones del texto de todo el notebook coinciden con los resultados de la ejecución."
+3.  "Revisa la ortografía y hazme un informe."
+3.  "Revisa la gramática de los textos para que haya coherencia completa."
+1.  "Ten en cuenta el archivo de la rúbrica y revisa si falta algún punto no considerado, dámelo en un informe."
+
+### Auditoría crítica
+
+**Recomendación insuficiente sobre una fuga de información.** En su primera revisión, la IA detectó que la imputación y la estandarización se calculaban con todo el dataset antes de separar los datos de evaluación, pero lo consideró una fuga menor y propuso limitarse a mencionarla como limitación.
+Al contrastarlo con la rúbrica, rechazamos esa propuesta y pedimos corregirla, de modo que ahora ambas operaciones se ajustan solo con los datos de entrenamiento de cada partición.
+El efecto no era menor: con la fuga, OneR parecía el mejor modelo en test, con una balanced accuracy de 0,656, pero al corregirla elige otro atributo casi empatado con el anterior y baja a 0,508.
+Es decir, la recomendación inicial nos habría llevado a presentar como bueno un resultado que dependía de unos pocos valores imputados.
+
+**Errores que ya no existían.** Tras un cambio de semilla, le pedimos que comprobara que los textos coincidían con la ejecución, y al revisar uno de los problemas nos dio una lista con varios fallos.
+Acabábamos de actualizar el repositorio y sabíamos que muchos de ellos ya estaban corregidos: la IA los había sacado de una versión anterior que tenía en memoria, no del código actual.
+Aprendimos que puede afirmar con seguridad cosas que eran ciertas antes pero ya no lo son, por lo que hay que contrastar sus respuestas con la versión actual del código.
 
 ## Bibliografía
 
-**TODO:** referencias al dataset (Kaggle), a la documentación utilizada (caret, rpart, cluster, Rtsne...), a los métodos citados (ARI, silhouette, t-SNE, PCA) y a otros códigos estudiados.
+**Datos**
+
+-   Rasgaitis, C. (2022). *Music & Mental Health Survey Results*. Kaggle. <https://www.kaggle.com/datasets/catherinerasgaitis/mxmh-survey-results>
+
+**Antecedentes**
+
+-   Organización Mundial de la Salud (2025). *Mental disorders*. <https://www.who.int/news-room/fact-sheets/detail/mental-disorders>
+-   de Witte, M., Spruit, A., van Hooren, S., Moonen, X. y Stams, G.-J. (2020). Effects of music interventions on stress-related outcomes: a systematic review and two meta-analyses. *Health Psychology Review*, 14(2), 294-324. <https://doi.org/10.1080/17437199.2019.1627897>
+-   Aalbers, S. et al. (2017). Music therapy for depression. *Cochrane Database of Systematic Reviews*. <https://doi.org/10.1002/14651858.CD004517.pub3>
+-   Garrido, S., Eerola, T. y McFerran, K. (2017). Group rumination. *Frontiers in Psychology*, 8, 490. <https://doi.org/10.3389/fpsyg.2017.00490>
+
+**Métodos**
+
+-   Benjamini, Y. y Hochberg, Y. (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society: Series B*, 57(1), 289-300. <https://doi.org/10.1111/j.2517-6161.1995.tb02031.x>
+-   Hubert, L. y Arabie, P. (1985). Comparing partitions. *Journal of Classification*, 2, 193-218. <https://doi.org/10.1007/BF01908075>
+-   Rousseeuw, P. J. (1987). Silhouettes: a graphical aid to the interpretation and validation of cluster analysis. *Journal of Computational and Applied Mathematics*, 20, 53-65. <https://doi.org/10.1016/0377-0427(87)90125-7>
+-   van der Maaten, L. y Hinton, G. (2008). Visualizing data using t-SNE. *Journal of Machine Learning Research*, 9, 2579-2605. <https://jmlr.org/papers/v9/vandermaaten08a.html>
+
+**Documentación y webs consultadas**
+
+-   Paquetes de R: [caret](https://CRAN.R-project.org/package=caret), [rpart](https://CRAN.R-project.org/package=rpart), [e1071](https://CRAN.R-project.org/package=e1071), [cluster](https://CRAN.R-project.org/package=cluster), [Rtsne](https://CRAN.R-project.org/package=Rtsne), [plotly](https://CRAN.R-project.org/package=plotly) y [tidyverse](https://CRAN.R-project.org/package=tidyverse).
+-   Tempos musicales: [Musicca](https://www.musicca.com/es/metronomo), [iMusic School](https://www.imusic-school.com/es/herramientas/metronomo-en-linea/) y [Wikipedia](https://es.wikipedia.org/wiki/Pulsaciones_por_minuto).
+
+## Información de la sesión {#sesion}
+
+Estas son las versiones de R y de los paquetes con las que se ha generado el informe:
+
+```{r}
+sessionInfo()
+```

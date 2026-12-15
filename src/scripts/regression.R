@@ -23,22 +23,10 @@ regression_get_cor = function(data, threshold = 0.25) {
   targets = c("Anxiety", "Depression", "Insomnia", "OCD")
   return (
     lapply(targets, function(target) {
-      cors = as.data.frame(cor(data, data[[target]]))
+      cors = as.data.frame(cor(data, data[[target]], use = "pairwise.complete.obs"))
       cors |> filter(rownames(cors) != target & abs(V1) > threshold)
     }) |> setNames(targets)
   )
-}
-
-regression_standardize = function(data) {
-  standardized = preProcess(data, method = c("zv", "center", "scale"))
-  return (predict(standardized, data))
-}
-
-regression_standardize_except = function(data, except) {
-  standardized = preProcess(data, method = c("zv", "center", "scale"))
-  out = (predict(standardized, data))
-  out[[except]] <- data[[except]]
-  return (out)
 }
 
 regression_train_models = function(anxiety_data, depression_data, ocd_data, insomnia_data, num_folds) {
@@ -50,10 +38,10 @@ regression_train_models = function(anxiety_data, depression_data, ocd_data, inso
   )
   return (
     list(
-      train(Anxiety~., data = anxiety_data, method = "lm", trControl = train_control),
-      train(Depression~., data = depression_data, method = "lm", trControl = train_control),
-      train(OCD~., data = ocd_data, method = "lm", trControl = train_control),
-      train(Insomnia~., data = insomnia_data, method = "lm", trControl = train_control)
+      train(Anxiety~., data = anxiety_data, method = "lm", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control),
+      train(Depression~., data = depression_data, method = "lm", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control),
+      train(OCD~., data = ocd_data, method = "lm", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control),
+      train(Insomnia~., data = insomnia_data, method = "lm", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control)
     )
   )
 }
@@ -68,10 +56,10 @@ regression_train_knn = function(anxiety_data, depression_data, ocd_data, insomni
   )
   return (
     list(
-      train(Anxiety~., data = anxiety_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
-      train(Depression~., data = depression_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
-      train(OCD~., data = ocd_data, method = "knn", trControl = train_control, tuneGrid = tune_grid),
-      train(Insomnia~., data = insomnia_data, method = "knn", trControl = train_control, tuneGrid = tune_grid)
+      train(Anxiety~., data = anxiety_data, method = "knn", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control, tuneGrid = tune_grid),
+      train(Depression~., data = depression_data, method = "knn", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control, tuneGrid = tune_grid),
+      train(OCD~., data = ocd_data, method = "knn", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control, tuneGrid = tune_grid),
+      train(Insomnia~., data = insomnia_data, method = "knn", preProcess = c("medianImpute", "zv", "center", "scale"), na.action = na.pass, trControl = train_control, tuneGrid = tune_grid)
     )
   )
 }
@@ -109,10 +97,17 @@ regression_train_zeror = function(anxiety_data, depression_data, ocd_data, insom
   )
   return (
     list(
-      train(Anxiety~., data = anxiety_data, method = "null", trControl = train_control),
-      train(Depression~., data = depression_data, method = "null", trControl = train_control),
-      train(OCD~., data = ocd_data, method = "null", trControl = train_control),
-      train(Insomnia~., data = insomnia_data, method = "null", trControl = train_control)
+      train(Anxiety~., data = anxiety_data, method = "null", na.action = na.pass, trControl = train_control),
+      train(Depression~., data = depression_data, method = "null", na.action = na.pass, trControl = train_control),
+      train(OCD~., data = ocd_data, method = "null", na.action = na.pass, trControl = train_control),
+      train(Insomnia~., data = insomnia_data, method = "null", na.action = na.pass, trControl = train_control)
     )
   )
+}
+
+# MAE en validacion cruzada de predecir siempre la mediana del entrenamiento
+regression_median_mae = function(y, num_folds, seed = 42) {
+  set.seed(seed)
+  folds = createFolds(y, k = num_folds)
+  return (mean(sapply(folds, function(i) mean(abs(y[i] - median(y[-i]))))))
 }
