@@ -91,13 +91,28 @@ regression_calc_accuracy = function(data) {
   )
 }
 
-regression_train_zeror = function(anxiety_data, depression_data, ocd_data, insomnia_data) {
+regression_calc_mae = function(data) {
+  # Las clases tienen la forma "X3" (make.names), así que quitamos la "X" para recuperar el nivel numérico
+  as_level = function(x) as.numeric(sub("X", "", as.character(x)))
+  return (mean(abs(as_level(data$pred) - as_level(data$obs))))
+}
+
+regression_best_k_preds = function(model) {
+  return (model$pred |> filter(k == model$bestTune$k))
+}
+
+regression_train_zeror = function(anxiety_data, depression_data, ocd_data, insomnia_data, num_folds) {
+  train_control = trainControl(
+    method = "cv",
+    number = num_folds,
+    savePredictions = TRUE
+  )
   return (
     list(
-      train(Anxiety~., data = anxiety_data, method = "null"),
-      train(Depression~., data = depression_data, method = "null"),
-      train(OCD~., data = ocd_data, method = "null"),
-      train(Insomnia~., data = insomnia_data, method = "null")
+      train(Anxiety~., data = anxiety_data, method = "null", trControl = train_control),
+      train(Depression~., data = depression_data, method = "null", trControl = train_control),
+      train(OCD~., data = ocd_data, method = "null", trControl = train_control),
+      train(Insomnia~., data = insomnia_data, method = "null", trControl = train_control)
     )
   )
 }
