@@ -2,7 +2,6 @@
 title: "MusicFID"
 output:
   html_document: default
-  pdf_document: default
 date: "2026-11-19"
 editor_options: 
   markdown: 
