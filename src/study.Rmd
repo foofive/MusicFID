@@ -238,7 +238,8 @@ Por un lado, podemos observar los valores ausentes de las variables numéricas:
 -   Age: 1 valor ausente.
 
 -   BPM: 107 valores ausentes.
-    En las variables de texto, `summary()` solo muestra la longitud, la clase y el modo, así que sus valores ausentes (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) se contarán en el preprocesado.
+
+Los valores ausentes de las variables de texto (While.working, Instrumentalist, Composer, Foreign.languages y Music.effects) los contamos en el preprocesado, una vez convertidas a factores.
 
 Además, podemos observar algunos valores extraños en las variables numéricas:
 
@@ -361,7 +362,7 @@ Por otro lado, la mediana es 120, lo cual es un valor normal conociendo el domin
 
 Para visualizar todo esto, creamos un boxplot de la variable BPM:
 
-```{r}
+```{r warning=FALSE}
 p1 = ggplot(data = musicmh, aes(x = 1, y = BPM)) + geom_boxplot() + labs(x = NULL)
 
 ggplotly(p1)
@@ -384,7 +385,7 @@ musicmh = remove_outlier_bpm_values(musicmh)
 
 Realizamos otra visualización para comprobar que los outliers ya no aparecen:
 
-```{r}
+```{r warning=FALSE}
 p1 = ggplot(data = musicmh, aes(x = 1, y = BPM)) + geom_boxplot() + labs(x = NULL)
 
 ggplotly(p1)
@@ -408,7 +409,7 @@ Podemos observar que el ejemplo con mayor número de NAs tiene 6.
 Esto corresponde a 6 de las 30 variables que quedan tras la limpieza (un 20 %).
 Consideramos que hacer una imputación de tantos atributos sería generar una muestra muy artificial, así que hemos decidido eliminar esta persona usando la función `anti_join()` de dplyr:
 
-```{r}
+```{r message=FALSE}
 musicmh = anti_join(musicmh, sorted_nas[1,])
 dim(musicmh)
 ```
@@ -922,7 +923,7 @@ Tomamos "Not.improve" como clase positiva, ya que es la clase minoritaria y la m
 Así, la sensibilidad indica la proporción de las personas de "Not.improve" que detecta el modelo, y la especificidad, la proporción de las de "Improve".
 La balanced accuracy es también la métrica con la que elegimos los hiperparámetros de cada modelo.
 
-Además, mostramos el Kappa, que mide el acuerdo entre las predicciones y los valores reales descontando el que se esperaría por azar (0 equivale al azar y 1 a un acuerdo perfecto), y el F1 de la clase "Not.improve", que combina su precisión y su sensibilidad.
+Además, mostramos el kappa, que mide el acuerdo entre las predicciones y los valores reales descontando el que se esperaría por azar (0 equivale al azar y 1 a un acuerdo perfecto), y el F1 de la clase "Not.improve", que combina su precisión y su sensibilidad.
 Calculamos todas estas métricas con una función propia, `music_effects_summary`.
 
 Como método de validación usamos validación cruzada de 10 particiones repetida 3 veces sobre el conjunto de entrenamiento.
@@ -967,7 +968,7 @@ model_zeror$results %>%
 
 Como esperábamos, el modelo predice siempre "Improve".
 Con una sensibilidad de 0, podemos afirmar que no detecta ningún caso de "Not.improve", y la especificidad de 1 nos indica que acierta todos los de "Improve".
-Esto nos da una balanced accuracy de 0,5 y un Kappa y un F1 de 0.
+Esto nos da una balanced accuracy de 0,5 y un kappa y un F1 de 0.
 Sin embargo, su accuracy es del 74,4 %, debido a que esta es la proporción de casos "Improve" en el conjunto de entrenamiento.
 Esta es una de las razones por las que no usamos la accuracy como métrica principal, ya que un modelo que no ha aprendido nada parece acertar en casi tres de cada cuatro casos.
 
@@ -1316,7 +1317,7 @@ La selección de atributos mejora Naive Bayes en validación cruzada (de 0,519 a
 
 En este problema comparamos dos técnicas para predecir las distintas métricas de salud mental, es decir, los niveles de ansiedad, depresión, insomnio y TOC:
 
--   **Clasificación mediante kNN** categorizando previamente las métricas (al ser éstas números enteros entre 0 y 10, se interpreta cada valor como una clase).
+-   **Clasificación mediante kNN** categorizando previamente las métricas (al ser estas números enteros entre 0 y 10, se interpreta cada valor como una clase).
 
 -   **Regresión lineal multivariable** trabajando directamente sobre los valores de las métricas.
 
@@ -1566,9 +1567,7 @@ La regresión, en cambio, tiende a predecir valores intermedios de la escala, po
 #### Comparación con las líneas base
 
 A continuación, comparamos los modelos construidos con la línea base ZeroR, la cual sencillamente predice la clase mayoritaria entre los ejemplos contenidos en el dataset.
-Para ello, primero entrenamos los modelos pertinentes:
-
-Para que la comparación sea justa, evaluamos ZeroR con la misma validación cruzada de 10 particiones que el resto de modelos.
+Para que la comparación sea justa, entrenamos ZeroR con la misma validación cruzada de 10 particiones que el resto de modelos:
 
 ```{r}
 set.seed(42)
@@ -1632,13 +1631,13 @@ Así, en cuanto a la *Accuracy*, podemos observar que:
 
 -   Para la predicción de la depresión, kNN consigue los mejores resultados mientras que ZeroR queda en segundo puesto.
 
--   Para la predicción del Trastorno Obsesivo Compulsivo, ZeroR obtiene mejores resultados.
+-   Para la predicción del TOC, ZeroR obtiene mejores resultados.
 
 -   Para la predicción del insomnio, ZeroR obtiene los mejores resultados.
 
 De esta forma, si solo contamos los aciertos exactos, los modelos construidos funcionan en general peor que predecir la clase mayoritaria en todos los ejemplos.
 
-Con el MAE, la regresión parece mejorar a ZeroR, sobre todo en el insomnio (2,67 frente a 3,75).
+Con el MAE, la regresión parece mejorar a ZeroR en tres de los cuatro trastornos, sobre todo en el insomnio (2,67 frente a 3,75).
 Sin embargo, esto se debe a que la moda es una mala referencia para esta métrica: en el insomnio el valor más frecuente es el 0, y ZeroR se equivoca mucho con las personas con niveles altos.
 Frente a la mediana, que es la línea base adecuada, la regresión solo mejora ligeramente en la depresión (2,54 frente a 2,61) y queda algo por detrás en ansiedad (2,34 frente a 2,30), TOC (2,36 frente a 2,24) e insomnio (2,67 frente a 2,65).
 kNN queda por detrás de la mediana en los cuatro trastornos.
@@ -2081,7 +2080,7 @@ En este trabajo nos preguntábamos si los hábitos cotidianos de escucha de mús
 
 Respecto al primer objetivo, tres de cada cuatro encuestados perciben que la música mejora su salud mental, pero no hemos conseguido predecir de forma fiable quiénes son. Ningún modelo supera de forma consistente a los modelos base: las ventajas que muestran kNN y la selección de atributos en validación cruzada desaparecen en test. Aun así, algunos hábitos, como escuchar música mientras se trabaja, explorar música nueva o tocar un instrumento, sí se asocian con el efecto percibido.
 
-Respecto al segundo objetivo, tampoco es posible estimar con precisión los niveles de ansiedad, depresión, insomnio y TOC. kNN acierta más veces el nivel exacto y la regresión comete errores más pequeños, aunque se equivoca de media en más de 2 puntos en una escala de 0 a 10 y apenas mejora a predecir siempre la mediana.
+Respecto al segundo objetivo, tampoco es posible estimar con precisión los niveles de ansiedad, depresión, insomnio y TOC. kNN acierta más veces el nivel exacto y la regresión comete errores más pequeños, aunque se equivoca de media en más de 2 puntos en una escala de 0 a 10 y solo mejora a predecir siempre la mediana en la depresión, por menos de una décima.
 
 Respecto al tercer objetivo, los grupos de oyentes no se corresponden con los trastornos ni con el efecto percibido. Al incluir el género favorito, los grupos solo reproducen esa variable. Sin él, K-Means separa a los oyentes más activos del resto, y en ese grupo es algo mayor el porcentaje de personas que perciben una mejora (80 % frente a 69 %).
 
@@ -2093,14 +2092,14 @@ Estos resultados están limitados por una muestra joven, voluntaria y autoinform
 
 ### Herramientas
 
-Hemos utilizado Claude (Anthropic) como asistente para revisar el trabajo según la rúbrica, detectar errores en el código y revisar la ortografía y gramática de los textos. Cualquier resultado generado ha sido revisado cuidadosamente antes de que se aplicaran en el proyecto.
+Hemos utilizado Claude (Anthropic) como asistente para revisar el trabajo según la rúbrica, detectar errores en el código y revisar la ortografía y gramática de los textos. Todos los resultados generados se han revisado cuidadosamente antes de aplicarlos en el proyecto.
 
 ### Ejemplos de prompts
 
-2.  "Revisa que las cifras y las conclusiones del texto de todo el notebook coinciden con los resultados de la ejecución."
-3.  "Revisa la ortografía y hazme un informe."
+1.  "Revisa que las cifras y las conclusiones del texto de todo el notebook coinciden con los resultados de la ejecución."
+2.  "Revisa la ortografía y hazme un informe."
 3.  "Revisa la gramática de los textos para que haya coherencia completa."
-1.  "Ten en cuenta el archivo de la rúbrica y revisa si falta algún punto no considerado, dámelo en un informe."
+4.  "Ten en cuenta el archivo de la rúbrica y revisa si falta algún punto no considerado, dámelo en un informe."
 
 ### Auditoría crítica
 
