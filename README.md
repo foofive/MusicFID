@@ -22,4 +22,4 @@ Abre `src/study.Rmd` y pulsa *Knit*, o ejecuta desde la raíz del proyecto:
 Rscript -e "rmarkdown::render('src/study.Rmd')"
 ```
 
-Tarda unos 6 minutos. Hay que mantener la estructura de carpetas, porque las rutas son relativas.
+Hay que mantener la estructura de carpetas, porque las rutas son relativas.
