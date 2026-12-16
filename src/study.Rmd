@@ -2092,7 +2092,12 @@ Estos resultados están limitados por una muestra joven, voluntaria y autoinform
 
 ### Herramientas
 
-Hemos utilizado Claude (Anthropic) como asistente para revisar el trabajo según la rúbrica, detectar errores en el código y revisar la ortografía y gramática de los textos. Todos los resultados generados se han revisado cuidadosamente antes de aplicarlos en el proyecto.
+Hemos utilizado Claude (Anthropic) como asistente para dos tareas:
+
+-   **Revisión del trabajo:** comprobar el trabajo según la rúbrica, detectar errores en el código y revisar la ortografía y gramática de los textos.
+-   **Aprendizaje no supervisado:** a partir del clustering inicial (K-means, jerárquico y t-SNE) desarrollado por el equipo, la IA escribió parte del código y una primera versión del análisis: la comparación de los clusters con los valores reales, la repetición sin el género favorito, la aplicación de PCA y las conclusiones de esa sección. También detectó que los 16 clusters iniciales reproducían el género favorito. El equipo decidió mantener ese resultado como hallazgo y repetir el análisis sin esa variable.
+
+Todos los resultados generados se han revisado cuidadosamente antes de aplicarlos en el proyecto.
 
 ### Ejemplos de prompts
 
@@ -2100,6 +2105,8 @@ Hemos utilizado Claude (Anthropic) como asistente para revisar el trabajo según
 2.  "Revisa la ortografía y hazme un informe."
 3.  "Revisa la gramática de los textos para que haya coherencia completa."
 4.  "Ten en cuenta el archivo de la rúbrica y revisa si falta algún punto no considerado, dámelo en un informe."
+5.  "Revisa que cambios hay respecto a lo generado con la anterior seed, ajusta los números necesarios y dame un listado de los cambios."
+6.  "Cargar variables. Calcular kmeans y hclust y haz la prueba del codo para ayudarme a sacar el número de clusters. Enfrentar gráficamente los resultados del clustering con las etiquetas reales de cada objetivo. Repetir para PCA."
 
 ### Auditoría crítica
 
